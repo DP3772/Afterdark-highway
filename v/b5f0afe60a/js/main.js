@@ -62,7 +62,9 @@ function spawn(z, lane = Math.floor(Math.random() * 4)) {
 }
 /** In the garage, traffic keeps out of the lane the bike stands in and the one the camera is in. */
 function garageLane() { const f = [0, 1, 2, 3].filter(l => Math.abs(LANES[l] - G.x) > 1.9 && Math.abs(LANES[l] - cam.position.x) > 2.3); return f[Math.floor(Math.random() * f.length)]; }
-function begin() { startAudio(); if (S.tilt === 1 && !useTilt()) startTilt().then(ok => { if (!ok) ui.toast('Tilt is not available here. Drag to steer.'); }); Object.assign(G, { mode: 'ride', x: 1.75, v: 22, vx: 0, lean: 0, dist: 0, nitro: 1, blk: 0, coins: 0, miss: 0, combo: 0, comboT: 0, t: 0, safe: 0, slow: 1, crashT: 0, shake: 0, top: 0, bestCombo: 0, fade: 0, wh: 0, whT: 0, whDist: 0, seat: 0, spin: 0 }); spk.l.fill(0); muffle(0); st = stats(); G.life = st.life; cars.length = 0; for (let i = 0; i < 5; i++) spawn(-130 - i * 85); ui.mode('ride'); }
+/** let go of every control: on a new ride, a pause, or when the window loses focus */
+function letGo() { inp.l = inp.r = inp.brake = inp.boost = inp.drag = inp.wheel = 0; }
+function begin() { startAudio(); letGo(); { const k = $('keysride'); k.classList.remove('gone'); clearTimeout(begin.kt); begin.kt = setTimeout(() => k.classList.add('gone'), 7000); } if (S.tilt === 1 && !useTilt()) startTilt().then(ok => { if (!ok) ui.toast('Tilt is not available here. Drag to steer.'); }); Object.assign(G, { mode: 'ride', x: 1.75, v: 22, vx: 0, lean: 0, dist: 0, nitro: 1, blk: 0, coins: 0, miss: 0, combo: 0, comboT: 0, t: 0, safe: 0, slow: 1, crashT: 0, shake: 0, top: 0, bestCombo: 0, fade: 0, wh: 0, whT: 0, whDist: 0, seat: 0, spin: 0 }); spk.l.fill(0); muffle(0); st = stats(); G.life = st.life; cars.length = 0; for (let i = 0; i < 5; i++) spawn(-130 - i * 85); ui.mode('ride'); }
 function menuAgain() { requestAnimationFrame(measure); }
 function menu() { menuAgain(); G.wh = G.whT = G.whDist = 0; inp.wheel = 0; G.mode = 'menu'; G.v = 0; G.vx = G.lean = 0; G.x = 1.75; G.slow = 1; G.fade = 0; cars.length = 0; cam.position.x = G.x + Math.sin(G.orbit) * 4.5; ui.mode('menu'); }
 function finish() {
@@ -167,7 +169,9 @@ function draw(dt, now) {
 // render scale; the game only goes lower when frames stay slow for a few seconds, and never below the lowest.
 const GFX = [{ start: 2, floor: 1.5, cap: 2 }, { start: 1.5, floor: 1, cap: 1.5 }, { start: 1.1, floor: .75, cap: 1.25 }];
 let last = 0, paused = false, pr = 1, slowT = 0, ft = 16, cap = 2, floor = 1, slowN = 0, fastN = 0, settle = 0, fpsT = 0, fpsN = 0;
-const gfx = () => { const d = devicePixelRatio || 1, g = GFX[S.gfx] || GFX[0]; return { start: Math.min(d, g.start), floor: Math.min(d, g.floor), cap: Math.min(d, g.cap) }; };
+// PCs and Chromebooks (mouse or trackpad) start lighter until the player picks a Graphics level: laptops often have small graphics chips
+const desk = matchMedia('(hover: hover) and (pointer: fine)').matches; document.documentElement.classList.toggle('desk', desk);
+const gfx = () => { const d = devicePixelRatio || 1, g = desk && !S.gfxSet ? { start: 1, floor: .7, cap: 1.25 } : GFX[S.gfx] || GFX[0]; return { start: Math.min(d, g.start), floor: Math.min(d, g.floor), cap: Math.min(d, g.cap) }; };
 /** The part of the screen beside the garage panel, measured from the page: [left, right] in game pixels, or null. */
 let free = null; function measure() { const sh = $('sheet'), tp = $('top'); free = null; if (!view.land || !sh || !sh.offsetWidth || sh.offsetTop > size()[1] * .4) return; const l = tp.offsetLeft - 6, r = sh.offsetLeft - 10; if (r - l > 120) free = [l, r]; }
 function resize() { layout(); const [w, h] = size(); if (!w || !h) return; asp = w / h; requestAnimationFrame(measure); const g = gfx(); cap = g.cap; floor = g.floor; pr = clamp(pr, floor, cap); settle = 2.5; P.size(w, h, pr); }
@@ -185,8 +189,19 @@ function controls() {
   z.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const [px] = pt(e), d = px - x0; if (G.mode === 'menu') { G.orbit = G.o0 - d * .008; return; } if (S.tilt === 2) { inp.drag = px < size()[0] / 2 ? -.9 : .9; ui.stick(inp.drag); return; } const r = Math.min(62, size()[0] * .16); inp.drag = clamp(d / r, -1, 1); if (Math.abs(d) > r) x0 = px - Math.sign(d) * r; ui.stick(inp.drag); });
   const up = e => { if (e.pointerId === id) { id = null; inp.drag = 0; ui.stick(0); } }; z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up);
   for (const k of ['brake', 'boost', 'wheel']) { const b = $('b-' + k); b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); inp[k] = 1; b.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { inp[k] = 0; b.classList.remove('on'); }); }
-  const key = (e, d) => { const k = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowDown: 'brake', s: 'brake', ArrowUp: 'wheel', w: 'wheel', ' ': 'boost', Shift: 'boost' }[e.key]; if (k && G.mode === 'ride') { inp[k] = d; e.preventDefault(); } if (d && e.key === 'Escape' && G.mode === 'ride') ui.pause(!paused); };
-  addEventListener('keydown', e => key(e, 1)); addEventListener('keyup', e => key(e, 0)); document.addEventListener('visibilitychange', () => { if (document.hidden) { inp.l = inp.r = inp.brake = inp.boost = inp.drag = inp.wheel = 0; if (G.mode === 'ride') ui.pause(true); } }); document.addEventListener('contextmenu', e => e.preventDefault());
+  // keyboard: riding, the garage, the end screen and the boxes, for PCs and Chromebooks
+  const open = id => !$(id).hidden, click = id => { const b = $(id); if (b && !b.hidden && !b.disabled) b.click(); };
+  const key = (e, d) => { const K = e.key.length === 1 ? e.key.toLowerCase() : e.key, k = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowDown: 'brake', s: 'brake', ArrowUp: 'wheel', w: 'wheel', ' ': 'boost', Shift: 'boost' }[K];
+    if (!d) { if (k) inp[k] = 0; return; } // a key let go always lets go, whatever screen is showing
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '') || document.querySelector('.up')) return; // typing, or the save code window is open
+    if (k && G.mode === 'ride' && !paused) { inp[k] = 1; e.preventDefault(); return; } if (e.repeat) return;
+    if (open('setbox')) { if (K === 'Escape' || K === 'Enter') click('setdone'); return; }
+    if (G.mode === 'ride') { if (K === 'Escape' || K === 'p') { letGo(); ui.pause(!paused); e.preventDefault(); } else if (paused && K === 'Enter') click('resume'); return; }
+    if (G.mode === 'over') { if (K === 'Enter' || K === 'r') click('again'); else if (K === 'g' || K === 'Escape') click('garage'); return; }
+    if (G.mode === 'menu') { if (document.body.classList.contains('seat')) { if (K === 'Escape') click('seatback'); return; }
+      if (K === 'Enter') { click('go'); e.preventDefault(); } else if (K === 'Escape') click('b-set'); else if (K === 'f') document.querySelector('.b-full')?.click();
+      else if (K === 'ArrowLeft' || K === 'ArrowRight') { G.orbit += K === 'ArrowLeft' ? .25 : -.25; e.preventDefault(); } else if ('1234'.includes(K) && K !== ' ') document.querySelectorAll('[data-t]')[+K - 1]?.click(); } };
+  addEventListener('keydown', e => key(e, 1)); addEventListener('keyup', e => key(e, 0)); addEventListener('blur', () => { letGo(); if (G.mode === 'ride' && !paused) ui.pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { inp.l = inp.r = inp.brake = inp.boost = inp.drag = inp.wheel = 0; if (G.mode === 'ride') ui.pause(true); } }); document.addEventListener('contextmenu', e => e.preventDefault());
 }
 export const game = { begin, menu, setBike, setMap: async id => { $('load').hidden = false; try { await loadMap(id); await new Promise(r => setTimeout(r, 30)); setMap(id); } catch { ui.toast('That map could not load. Try again.'); } $('load').hidden = true; }, setPaused: p => { paused = p; if (p) sound({ on: 0, rpm: 0, thr: 0, kmh: 0, rain: 0, boost: 0 }); }, G, inp, preview: c => { bike && root.remove(bike.g); bike = buildBike(c.id, c); root.add(bike.g); dashT = 0; }, seat: on => { G.seat = on ? 1 : 0; } };
 setTimeout(async () => {

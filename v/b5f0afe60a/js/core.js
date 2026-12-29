@@ -286,9 +286,9 @@ export function asphalt(size = 1024) {
   const n1 = tileNoise(1, 6), n2 = tileNoise(2, 14), n3 = tileNoise(3, 40), n4 = tileNoise(4, 256), n5 = tileNoise(5, 4), n6 = tileNoise(6, 9), n7 = tileNoise(8, 90);
   const crack = new Float32Array(size * size);
   for (let k = 0; k < 16; k++) { // wandering cracks and sealed seams
-    let x = r() * size, y = r() * size, a = r() * 6.28; const len = 200 + r() * 700, w = k < 5 ? 3 : 1.1;
+    let x = r() * size, y = r() * size, a = r() * 6.28; const len = 200 + r() * 700, w0 = k < 5 ? 1.9 : .95, ph = r() * 6.28; // thinner, and each crack narrows and widens along its length
     for (let i = 0; i < len; i++) {
-      a += (r() - .5) * .5; x += Math.cos(a); y += Math.sin(a);
+      a += (r() - .5) * .5; x += Math.cos(a); y += Math.sin(a); const w = w0 * (.45 + .55 * Math.abs(Math.sin(i * .011 + ph)));
       for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
         const j = ((Math.floor(y) + dy + size * 4) % size) * size + (Math.floor(x) + dx + size * 4) % size;
         crack[j] = Math.max(crack[j], Math.min(1, Math.max(0, w - Math.hypot(dx, dy) + .6)));
