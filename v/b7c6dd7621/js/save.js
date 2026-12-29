@@ -1,7 +1,7 @@
 // Progress: kept in this browser, and in the page's private per-person storage when available.
 import { BIKES, PARTS, PAINTS, GLOWS } from './bikes.js';
 const KEY = 'afterdark-save-v1';
-const fresh = () => ({ coins: 0, xp: 0, t: 0, cur: 'sparrow', map: 'tokyo', tilt: 0, sens: 1, sound: 1, side: 1, gfx: 0, best: {}, maps: { tokyo: 1 }, bikes: { sparrow: { up: {}, parts: {}, own: {}, paint: 0, glow: 0 } } });
+const fresh = () => ({ coins: 0, xp: 0, t: 0, cur: 'sparrow', map: 'tokyo', tilt: 0, sens: 1, sound: 1, side: 1, gfx: 0, fps: 0, best: {}, maps: { tokyo: 1 }, bikes: { sparrow: { up: {}, parts: {}, own: {}, paint: 0, glow: 0 } } });
 export let S = fresh();
 try { const j = JSON.parse(localStorage.getItem(KEY)); if (j?.bikes) S = { ...fresh(), ...j }; } catch { }
 let ref = null, timer = 0;

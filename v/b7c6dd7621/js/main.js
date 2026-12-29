@@ -42,8 +42,10 @@ function setMap(id) {
   // each kind has a detailed version for cars near the rider and a light one for the rest; near cars get turning wheels
   tmat ||= uber({ env: 1.2, mark: 1 }); const kinds = [...new Set(map.traffic)], pool = (k, lod) => { const g = lod ? TYPES[k].g() : TYPES[k].lo(), m = scatter(g, tmat, Array.from({ length: 5 }, () => ({ s: 0 }))); m.instanceMatrix.setUsage(T.DynamicDrawUsage); g.attributes.iC.setUsage(T.DynamicDrawUsage); m.count = 0; root.add(m); return { k, lod, m }; };
   pools = kinds.flatMap(k => [pool(k, 1), pool(k, 0)]); wheels = scatter(wheelGeo(1), tmat, Array.from({ length: 160 }, () => ({ s: 0 }))); wheels.instanceMatrix.setUsage(T.DynamicDrawUsage); wheels.count = 0; root.add(wheels);
-  cars.length = 0;
+  cars.length = 0; warm();
 }
+/** Compile every shader the ride can need (cars near and far, wheels, sparks) now, so nothing stalls mid-ride. */
+function warm() { const hid = [...pools.map(p => p.m), wheels, sparks].filter(o => !o.visible); hid.forEach(o => { o.visible = true; o.count = Math.max(o.count ?? 1, 1); }); try { cam.layers.enableAll(); R.compile(scene, cam); } catch { } hid.forEach(o => { o.visible = false; if (o.isInstancedMesh) o.count = 0; }); cam.layers.set(0); }
 let blob; function setBike() { if (bike) { root.remove(bike.g); bike.g.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose?.(); }); } bike = buildBike(S.cur, cfgOf()); root.add(bike.g); st = stats(); dashT = 0; }
 
 // ---------- state ----------
@@ -56,7 +58,7 @@ function spawn(z, lane = Math.floor(Math.random() * 4)) {
   if (cars.filter(c => c.k === k).length >= 5) return; const big = t.hl > 4, base = [27, 24, 21, 18][lane] * (big ? .82 : 1);
   cars.push({ id: carId++, k, t, lane, x: LANES[lane], z, v: base * (.88 + Math.random() * .22), v0: base, c: k === 'taxi' ? [0xf2f2ee, 0x101114, 0xd8a017][carId % 3] : map.paint[Math.floor(Math.random() * map.paint.length)], seen: 0, lc: 0, r: 0 });
 }
-function begin() { startAudio(); if (S.tilt === 1 && !useTilt()) startTilt().then(ok => { if (!ok) ui.toast('Tilt is not available here. Drag to steer.'); }); Object.assign(G, { mode: 'ride', x: 1.75, v: 22, vx: 0, lean: 0, dist: 0, nitro: 1, coins: 0, miss: 0, combo: 0, comboT: 0, t: 0, safe: 0, slow: 1, crashT: 0, shake: 0, top: 0, bestCombo: 0, fade: 0, wh: 0, whT: 0, whDist: 0, seat: 0, spin: 0 }); spk.l.fill(0); muffle(0); st = stats(); G.life = st.life; cars.length = 0; for (let i = 0; i < 5; i++) spawn(-130 - i * 85); ui.mode('ride'); }
+function begin() { startAudio(); if (S.tilt === 1 && !useTilt()) startTilt().then(ok => { if (!ok) ui.toast('Tilt is not available here. Drag to steer.'); }); Object.assign(G, { mode: 'ride', x: 1.75, v: 22, vx: 0, lean: 0, dist: 0, nitro: 1, blk: 0, coins: 0, miss: 0, combo: 0, comboT: 0, t: 0, safe: 0, slow: 1, crashT: 0, shake: 0, top: 0, bestCombo: 0, fade: 0, wh: 0, whT: 0, whDist: 0, seat: 0, spin: 0 }); spk.l.fill(0); muffle(0); st = stats(); G.life = st.life; cars.length = 0; for (let i = 0; i < 5; i++) spawn(-130 - i * 85); ui.mode('ride'); }
 function menu() { G.wh = G.whT = G.whDist = 0; inp.wheel = 0; G.mode = 'menu'; G.v = 0; G.vx = G.lean = 0; G.x = 1.75; G.slow = 1; G.fade = 0; cars.length = 0; ui.mode('menu'); }
 function finish() {
   const km = G.dist / 1000, base = Math.round(km * 95), xp = Math.round(km * 130 + G.miss * 9), was = level(), rec = km > (S.best[S.map] || 0); if (rec) S.best[S.map] = +km.toFixed(2);
@@ -67,7 +69,8 @@ const inp = { l: 0, r: 0, drag: 0, brake: 0, boost: 0, wheel: 0 };
 function update(dt) {
   const D = dt * G.slow, B = BIKES[S.cur], ev = B.dash === 'holo'; G.t += D;
   if (G.mode === 'ride') {
-    const top = st.top / 3.6, k = inp.boost && G.nitro > 0 ? 1 : 0; G.boost += (k - G.boost) * Math.min(1, dt * 6); if (k) G.nitro = Math.max(0, G.nitro - D / (2.6 * st.tank)); else G.nitro = Math.min(1, G.nitro + D * .022);
+    const top = st.top / 3.6; if (G.nitro <= 0) G.blk = 1; else if (G.nitro >= .2) G.blk = 0; // an empty tank must refill to a fifth before boost works again
+    const k = inp.boost && G.nitro > 0 && !G.blk ? 1 : 0; G.boost += (k - G.boost) * Math.min(1, dt * 6); if (k) G.nitro = Math.max(0, G.nitro - D / (2.6 * st.tank)); else G.nitro = Math.min(1, G.nitro + D * .022);
     G.brake += ((inp.brake ? 1 : 0) - G.brake) * Math.min(1, dt * 9); const lim = top + G.boost * st.kick / 3.6;
     let a = st.acc * (1 - (G.v / lim) ** 2) * (G.v > lim ? 3 : 1) + G.boost * 9 * Math.max(0, 1 - G.v / lim); if (inp.brake) a = -st.brake; if (G.shift > 0) { G.shift -= D; a *= .25; }
     G.v = Math.max(9, G.v + a * D);
@@ -138,7 +141,7 @@ function draw(dt, now) {
   const hf = Math.tan(fov * Math.PI / 360); cam.fov = 2 * Math.atan(asp < 1 ? Math.max(hf * (inMenu ? 1 : 1.0), hf * (inMenu ? .62 : .82) / asp) : hf * (inMenu ? .8 : .86)) * 180 / Math.PI; cam.near = third ? .2 : .05; cam.aspect = asp; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   if (map.night) { head.position.set(G.x, .95, -1); head.target.position.set(G.x, .2, -26); head.target.updateMatrixWorld(); }
   v3.set(cam.position.x + G.cx * 3600, cam.position.y + G.cy * 3600 - .3, -60).project(cam); vp.set(v3.x * .5 + .5, v3.y * .5 + .5);
-  dashT -= dt; if (dashT <= 0) { dashT = .045; const d = new Date(); drawDash(bike, { kmh: G.v * 3.6, rpm: G.rpm, gear: G.gear, nitro: G.nitro, km: G.dist / 1000, lean: G.lean, brake: inp.brake ? 1 : 0, boost: G.boost, steer: G.steer, night: map.night, t: now, clock: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }); }
+  dashT -= dt; if (dashT <= 0) { dashT = .06; const d = new Date(); drawDash(bike, { kmh: G.v * 3.6, rpm: G.rpm, gear: G.gear, nitro: G.nitro, km: G.dist / 1000, lean: G.lean, brake: inp.brake ? 1 : 0, boost: G.boost, steer: G.steer, night: map.night, t: now, clock: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }); }
   P.render(scene, cam, { root, road, bikeInMirror: third, dz: inMenu ? 0 : G.v * G.slow * (.024 + G.boost * .014), zb: inMenu ? 0 : kv * kv * .05 + G.boost * .045, sk: inMenu ? 0 : clamp((kv - .4) / .6, 0, 1) * .9 + G.boost * .7, vp, map, time: now, ca: .004 + kv * .008 + G.boost * .03, fade: G.mode === 'over' ? .5 : G.mode === 'crash' ? 1 - .5 * sm((G.crashT - 1.6) / .8) : 1, sat: G.mode === 'crash' || G.mode === 'over' ? Math.max(.25, 1 - G.crashT * .5) : 1 });
 }
 
@@ -146,14 +149,15 @@ function draw(dt, now) {
 // Graphics choice in Settings: Sharp (default), Balanced, Battery saver. Each has a start, a lowest and a highest
 // render scale; the game only goes lower when frames stay slow for a few seconds, and never below the lowest.
 const GFX = [{ start: 2, floor: 1.5, cap: 2 }, { start: 1.5, floor: 1, cap: 1.5 }, { start: 1.1, floor: .75, cap: 1.25 }];
-let last = 0, paused = false, pr = 1, slowT = 0, ft = 16, cap = 2, floor = 1, slowN = 0, settle = 0;
+let last = 0, paused = false, pr = 1, slowT = 0, ft = 16, cap = 2, floor = 1, slowN = 0, fastN = 0, settle = 0, fpsT = 0, fpsN = 0;
 const gfx = () => { const d = devicePixelRatio || 1, g = GFX[S.gfx] || GFX[0]; return { start: Math.min(d, g.start), floor: Math.min(d, g.floor), cap: Math.min(d, g.cap) }; };
 function resize() { layout(); const [w, h] = size(); if (!w || !h) return; asp = w / h; const g = gfx(); cap = g.cap; floor = g.floor; pr = clamp(pr, floor, cap); settle = 2.5; P.size(w, h, pr); }
 function regfx() { pr = gfx().start; G.capped = 0; G.tries = 0; slowN = 0; ft = 16; resize(); }
 function frame(ms) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (ms - last) / 1000 || .016), raw = ms - last; last = ms; if (paused || document.hidden) return;
-  ft += (Math.min(80, raw) - ft) * .05; slowT += dt; settle -= dt; if (slowT > 1.6) { slowT = 0; slowN = ft > 20.5 && settle < 0 ? slowN + 1 : 0; if (slowN > 1 && pr > floor) { slowN = 0; pr = Math.max(floor, pr * .9); resize(); } else if (ft < 17.2 && pr < cap && !G.capped) { const was = pr; pr = Math.min(cap, pr * 1.08); G.tries = (G.tries || 0) + (was < cap ? 1 : 0); if (G.tries > 14) G.capped = 1; resize(); } }
+  ft += (Math.min(80, raw) - ft) * .05; slowT += dt; settle -= dt; if (slowT > 1) { slowT = 0; slowN = ft > 19 && settle < 0 ? slowN + 1 : 0; fastN = ft < 16.9 ? fastN + 1 : 0; if (slowN > 0 && pr > floor) { slowN = 0; pr = Math.max(floor, pr * .93); resize(); } else if (fastN > 2 && pr < cap && !G.capped) { fastN = 0; const was = pr; pr = Math.min(cap, pr * 1.04); G.tries = (G.tries || 0) + (was < cap ? 1 : 0); if (G.tries > 14) G.capped = 1; resize(); } }
   update(dt); draw(dt, ms / 1000); ui.tick(G, st);
+  fpsN++; fpsT += raw; if (fpsT > 500) { if (S.fps) ui.fps(fpsN * 1000 / fpsT, pr); fpsN = fpsT = 0; }
   sound({ on: S.sound && G.mode !== 'menu', rpm: G.rpm, thr: inp.brake ? 0 : 1, kmh: G.v * 3.6 * G.slow, ev: BIKES[S.cur].dash === 'holo', rain: map.rain, boost: G.boost });
 }
 function controls() {

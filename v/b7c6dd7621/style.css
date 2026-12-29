@@ -113,6 +113,35 @@ body[data-mode=crash] #crack{animation:crk 1.3s ease-out forwards}
 @keyframes crk{0%{opacity:0}10%{opacity:.75}45%{opacity:.6}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){body[data-mode=crash] #crack{animation:none;opacity:0}}
 
+
+.nums{font-size:13px;line-height:1.15;opacity:.92}.nums b{font-size:21px}.nums>div{display:inline-block;margin-right:12px}
+.hb{gap:6px}.hb button{width:40px;height:40px;min-height:40px;padding:0!important;border-radius:20px;display:grid;place-items:center;background:rgba(9,12,14,.38)}
+#hud .hb button::after,.ped button::after,#b-wheel::after{content:"";position:absolute;inset:-6px}
+#hud .hb button{position:relative}
+.ped{gap:8px}.ped button{width:80px;height:58px;border-radius:17px;font-size:15px;background:rgba(9,12,14,.32);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.42)}
+#b-boost.empty{opacity:.4}#b-boost.empty span::after{content:" empty";font-size:12px}
+#b-wheel{right:14px;bottom:158px;width:80px;height:40px;border-radius:14px;font-size:14px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.42);background:linear-gradient(to top,rgba(255,150,60,.5) calc(var(--w,0) * 100%),rgba(9,12,14,.32) 0)}
+#stick{width:112px;height:44px;border-radius:22px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.28)}#knob{left:35px;top:3px;width:38px;height:38px;background:rgba(255,255,255,.45)}
+#miss{top:11%}#miss b{font-size:22px}#miss span{font-size:15px}#whl{top:19%;font-size:17px}#hint{font-size:17px}
+.land .nums{left:calc(16px + var(--l));top:8px}
+.land .hb{right:calc(12px + var(--r));top:8px}
+.land .ped{right:calc(14px + var(--r));bottom:14px;gap:8px}
+.land .ped button{width:80px;height:56px}
+.land #b-wheel{right:calc(14px + var(--r));bottom:78px;width:168px;height:36px}
+.land #stick{left:calc(22px + var(--l));bottom:18px;width:124px;height:46px;border-radius:23px}
+.land #knob{left:41px;width:40px;height:40px}
+.land #hint{top:16%;left:26%;right:26%}
+
+#fps{position:fixed;left:50%;top:calc(4px + var(--t));transform:translateX(-50%);font:600 12px/1 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.45);color:#cfe;padding:4px 8px;border-radius:8px;z-index:7;pointer-events:none}
+
+.land #sheet,.land #go{width:min(380px,calc(var(--cw,100vw) * .42))}
+.land #top{right:calc(min(380px,calc(var(--cw,100vw) * .42)) + 24px)}
+.land #go{height:50px;font-size:22px;bottom:calc(8px + var(--b))}
+.land #sheet{bottom:calc(66px + var(--b));top:calc(8px + var(--t))}
+.land #tabs button{min-height:40px;font-size:15px}
+.land #panel{padding:10px 12px 12px}
+.land .opts button{padding:8px 10px}.land .st{padding:2px 0;font-size:14px}
+
 /* opened from the Home Screen: already full screen, so the button goes away, and the page takes the whole height */
 html.app,html.app.rot{height:100vh}
 html.app .b-full{display:none}

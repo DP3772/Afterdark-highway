@@ -30,7 +30,10 @@ vec4 wP=vec4(transformed,1.); float oz=0.;
  wP=instanceMatrix*wP; oz=instanceMatrix[3].z;
 #endif
 wP=bendW(modelMatrix*wP,oz);
-vec4 mvPosition=viewMatrix*wP; gl_Position=projectionMatrix*mvPosition;`;
+vec4 mvPosition=viewMatrix*wP; gl_Position=projectionMatrix*mvPosition;
+#ifdef USE_INSTANCING
+ if(uFar>0.&&uWrap.x>0.&&uWrap.y-mod(uWrap.y-oz-uBend.z,uWrap.x)<-uFar) gl_Position=vec4(0.,0.,2.,1.); // small things far ahead are skipped
+#endif`;
 
 export const LAMP = `
 uniform vec4 uLamp; uniform vec3 uLampP;
@@ -50,10 +53,10 @@ export function uber(o = {}) {
   m.userData.glow = { value: new T.Color(o.glow ?? 0xffffff) };
   const wrap = { value: new T.Vector2(o.wrap ? LOOP : 0, o.behind ?? 25) };
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, U, { uWrap: wrap, uPaint: m.userData.paint, uGlow: m.userData.glow });
+    Object.assign(s.uniforms, U, { uWrap: wrap, uPaint: m.userData.paint, uGlow: m.userData.glow, uFar: { value: o.far || 0 } });
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
-        attribute vec3 aC; attribute vec4 aM; attribute float aO; varying float vO; varying vec3 vL; varying vec3 vC; varying vec4 vM; varying vec3 vWP; uniform vec3 uPaint,uGlow; ${BEND}
+        attribute vec3 aC; attribute vec4 aM; attribute float aO; uniform float uFar; varying float vO; varying vec3 vL; varying vec3 vC; varying vec4 vM; varying vec3 vWP; uniform vec3 uPaint,uGlow; ${BEND}
         #ifdef USE_INSTANCING
         attribute vec3 iC;
         #endif`)

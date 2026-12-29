@@ -27,12 +27,13 @@ function oaxaca() {
   const oc = new T.Mesh(og, om); oc.frustumCulled = false; add(oc);
   // guard rail
   let G = new Geo(); const ST = { c: 0xa7a9a8, r: .42, m: .7 }; G.box(.05, .13, 10, 0, .72, 0, ST).box(.05, .13, 10, 0, .54, 0, ST).box(.03, .1, 10, .04, .63, 0, ST); for (const z of [-3.3, 0, 3.3]) G.box(.12, .8, .16, .1, .4, z, { c: 0x6e6a64, r: .8 }); G.box(.03, .09, .09, -.05, .85, 0, { c: 0xffb03a, e: 1.6 });
-  add(scatter(G.done(), mat(), range(120, i => ({ x: 8.5, s: i * 10 }))));
+  add(scatter(G.done(), mat({ far: 600 }), range(120, i => ({ x: 8.5, s: i * 10 }))));
   const clearOf = (x, s) => s > 292 && s < 568 && x < 21, placeL = (n, lo, hi, f) => range(n, () => { let x, s; do { x = lo + R() ** 1.5 * (hi - lo); s = R() * LOOP; } while (clearOf(x, s)); return { x: -x, y: hN(x, s % 400) - .15, s, ry: R() * 6.28, ...f() }; });
   const town = s => s > 300 && s < 560;
   // palms, flowering shrubs, scrub and dry grass
   const small = (...o) => o.forEach(m => { m.layers.set(2); add(m); }), PL = plants(), at = (n, a, b) => range(n, () => { const x = a + R() * (b - a); return { x, y: -(x - 9.2) * .55 - .4, s: R() * LOOP, ry: R() * 6.28, sc: .8 + R() * .55 }; }), pm = [...at(46, 11, 23), ...placeL(26, 11, 24, () => ({ sc: .75 + R() * .5 }))];
-  add(scatter(PL.trunk(), mat(), pm), scatter(PL.palm(), PL.mat, pm), scatter(PL.bougain(), PL.mat, placeL(70, 9.9, 24, () => ({ sc: .8 + R() * 1 })))); small(scatter(PL.shrub(), PL.mat, [...placeL(420, 9.8, 75, () => ({ sc: .6 + R() * 1.3 })), ...at(60, 9.6, 20)]), scatter(PL.grass(), PL.mat, [...placeL(900, 9.1, 34, () => ({ sc: .6 + R() * .8 })), ...range(420, () => ({ x: 8.9 + R() * 1.6, y: -.15, s: R() * LOOP, ry: R() * 6.28, sc: .5 + R() * .6 }))]));
+  PL.mat.uniforms.uFar.value = 320; // plants further than this are below a pixel or lost in the haze
+  add(scatter(PL.trunk(), mat({ far: 520 }), pm), scatter(PL.palm(), PL.mat, pm), scatter(PL.bougain(), PL.mat, placeL(70, 9.9, 24, () => ({ sc: .8 + R() * 1 })))); small(scatter(PL.shrub(), PL.mat, [...placeL(420, 9.8, 75, () => ({ sc: .6 + R() * 1.3 })), ...at(60, 9.6, 20)]), scatter(PL.grass(), PL.mat, [...placeL(900, 9.1, 34, () => ({ sc: .6 + R() * .8 })), ...range(420, () => ({ x: 8.9 + R() * 1.6, y: -.15, s: R() * LOOP, ry: R() * 6.28, sc: .5 + R() * .6 }))]));
   // organ-pipe cactus, agave, bougainvillea, boulders
   G = new Geo(); const CA = { c: 0x4f6b34, r: .85 }; for (let k = 0; k < 9; k++) { const a = k * 2.4, r = .16 + k * .07, h = 3.6 - k * .22; G.tube([[0, .2, 0], [Math.cos(a) * r * 1.8, .7, Math.sin(a) * r * 1.8], [Math.cos(a) * r * 2.2, h, Math.sin(a) * r * 2.2]], .13, k % 2 ? CA : { c: 0x627d3e, r: .85 }, 8, 7); G.ball(Math.cos(a) * r * 2.2, h, Math.sin(a) * r * 2.2, .13, .16, .13, CA, 6); }
   small(scatter(G.done(), mat(), placeL(110, 11.5, 60, () => ({ sc: .7 + R() * 1 }))));
@@ -43,7 +44,7 @@ function oaxaca() {
   const COL = [0xb8604a, 0x4a8792, 0xcfa355, 0xa85a70, 0x6a8f72, 0xd3c6a8, 0x737ba0, 0xc4815a], lots = HOUSES.map(() => []), SG = []; let hs = 300;
   for (let i = 0; hs < 556; i++) { const k = [0, 1, 3, 2, 1, 0, 2, 3][i % 8], w = HOUSES[k].w, s = hs + w / 2, x = -13.3 - (i % 3) * .25; lots[k].push({ x, y: .05, s, c: COL[(i * 3 + 1) % 8] }); if (k === 3 || k === 0) SG.push({ k: i % 8, x: x + 3.06, y: k === 3 ? 3.72 : 3.45, s: k === 3 ? s + 1.6 : s - 2.9, sx: 2.6, sy: .65, ry: Math.PI / 2 }); hs += w + .12; }
   for (let i = 0; i < 26; i++) { const x = 27 + R() * 26, s = 300 + R() * 260; lots[i % 2 ? 0 : 3].push({ x: -x, y: hN(x, s % 400) + .3, s, c: COL[(i * 3) % 8], ry: (R() - .5) * .3 }); }
-  HOUSES.forEach((h, i) => add(scatter(h.g(), mat(), lots[i])));
+  HOUSES.forEach((h, i) => add(scatter(h.g(), mat({ far: 650 }), lots[i])));
   const shop = (t, bg, fg) => (x, w, h) => { x.fillStyle = bg; x.fillRect(0, 0, w, h); x.strokeStyle = fg; x.lineWidth = 5; x.strokeRect(9, 9, w - 18, h - 18); x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = `700 ${Math.min(h * .56, w * 1.5 / t.length)}px "Saira Semi Condensed","Arial Narrow",Arial,sans-serif`; x.fillText(t, w / 2, h / 2 + 3); x.globalAlpha = .16; for (let i = 0; i < 160; i++) { x.fillStyle = i % 2 ? '#000' : '#fff'; x.fillRect((i * 97) % w, (i * 53) % h, 6, 2); } x.globalAlpha = 1; };
   add(signs([shop('ABARROTES', '#f1e4c8', '#a32a1f'), shop('MEZCAL', '#1f3b36', '#f0d79a'), shop('PANADERÍA', '#e9c25a', '#5a2a17'), shop('CAFÉ', '#5a2f1c', '#f3e6cf'), shop('FARMACIA', '#f3f1ea', '#1f7a4a'), shop('TACOS', '#c93b26', '#ffe9a8'), shop('ARTESANÍAS', '#1f6f86', '#fbe7c0'), shop('HOTEL MAR', '#f6efe0', '#1c4d78')], 512, 128, SG, .62));
   G = new Geo(); G.box(1.35, .22, 10, 0, .0, 0, { c: 0x9a9186, r: .95 }).box(.16, .26, 10, .62, .0, 0, { c: 0xb5aa98, r: .95 }); for (let i = -4; i < 5; i++) G.box(1.3, .004, .02, 0, .112, i * 1.11, { c: 0x4a443c, r: 1 }); add(scatter(G.done(.1), mat(), range(26, i => ({ x: -9.55, s: 305 + i * 10 }))));

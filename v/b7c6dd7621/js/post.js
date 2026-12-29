@@ -9,19 +9,19 @@ export class Pipeline {
     this.qs = new T.Scene(); this.qs.add(this.quad); this.qc = new T.Camera(); this.scale = 1;
     const m = (fs, u) => new T.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false });
     // motion blur by depth, an extra zoom smear towards the screen edges, and wind streaks at speed (drawn under the bike)
-    this.blur = m(`varying vec2 v; uniform sampler2D t,d; uniform vec2 vp,nf; uniform float dz,zb,sk,time,ar;
+    this.blur = m(`varying vec2 v; uniform sampler2D t,d; uniform vec2 vp,nf; uniform float dz,zb,sk,time,ar; uniform vec2 rs;
       float lin(float z){ return nf.x*nf.y/(nf.y-z*(nf.y-nf.x)); }
       float hh(float n){ return fract(sin(n)*43758.5453); }
       void main(){ float D=lin(texture2D(d,v).r); vec2 q=v-vp; float r=length(q*vec2(ar,1.)); vec2 k=q*min(dz/(D+dz),.34)+q*zb*smoothstep(.12,.75,r);
         // traffic is marked in alpha: cars move with the rider, so they get a little blur and the road doesn't smear through them
         vec4 C0=texture2D(t,v); C0.rgb=max(min(C0.rgb,vec3(24.)),vec3(0.)); float cc=step(C0.a,.75); k*=mix(1.,.12,cc);
         float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 c=min(C0.rgb,vec3(24.)); float w=1.;
-        for(int i=0;i<14;i++){ float a=(float(i)+j)/14.-.5; vec4 S=texture2D(t,v-k*a); float ww=1.-.92*abs(step(S.a,.75)-cc); c+=max(min(S.rgb,vec3(24.)),vec3(0.))*ww; w+=ww; }
+        if(length(k*rs)>.8) for(int i=0;i<10;i++){ float a=(float(i)+j)/10.-.5; vec4 S=texture2D(t,v-k*a); float ww=1.-.92*abs(step(S.a,.75)-cc); c+=max(min(S.rgb,vec3(24.)),vec3(0.))*ww; w+=ww; }
         c/=w;
         if(sk>0.){ float an=atan(q.y,q.x*ar+(abs(q.x)+abs(q.y)<1e-5?1e-5:0.))*28.6479, id=floor(an), fa=fract(an), h=hh(id*1.37+floor(time*.7+hh(id)*3.)*7.1);
           float lane=step(.86,h), thin=1.-smoothstep(.04,.22,abs(fa-.5)), seg=fract(r*1.8-time*(2.4+h*3.)+h*9.), dash=smoothstep(0.,.08,seg)*smoothstep(.55,.25,seg);
           float lum=dot(c,vec3(.2126,.7152,.0722)); c+=mix(vec3(.9,.95,1.),c/(lum+.001)*.9,.35)*lane*thin*dash*smoothstep(.2,.8,r)*sk*(.25+.35*h)*(1.-.85*cc); }
-        gl_FragColor=vec4(c,1.); }`, { t: { value: null }, d: { value: null }, vp: { value: new T.Vector2(.5, .5) }, nf: { value: new T.Vector2(.1, 1600) }, dz: { value: 0 }, zb: { value: 0 }, sk: { value: 0 }, time: { value: 0 }, ar: { value: 1 } });
+        gl_FragColor=vec4(c,1.); }`, { t: { value: null }, d: { value: null }, vp: { value: new T.Vector2(.5, .5) }, nf: { value: new T.Vector2(.1, 1600) }, dz: { value: 0 }, zb: { value: 0 }, sk: { value: 0 }, time: { value: 0 }, ar: { value: 1 }, rs: { value: new T.Vector2(1, 1) } });
     this.down = m(`varying vec2 v; uniform sampler2D t; uniform vec2 px; uniform float first;
       vec3 g(vec2 o){ vec3 c=max(min(texture2D(t,v+o*px).rgb,vec3(18.)),vec3(0.)); if(first>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.55,1.6,l); } return c; }
       void main(){ gl_FragColor=vec4(g(vec2(0.))*.2+(g(vec2(-1.))+g(vec2(1.))+g(vec2(1.,-1.))+g(vec2(-1.,1.)))*.2,1.); }`, { t: { value: null }, px: { value: new T.Vector2() }, first: { value: 0 } });
@@ -41,19 +41,23 @@ export class Pipeline {
   }
   size(w, h, pr) {
     const W = Math.max(2, Math.round(w * pr)), H = Math.max(2, Math.round(h * pr)); if (W === this.W && H === this.H) return;
-    this.W = W; this.H = H; this.r.setPixelRatio(pr); this.r.setSize(w, h, false);
+    this.W = W; this.H = H; this.r.setPixelRatio(pr); this.r.setSize(w, h, false); this.mirDirty = 1;
+    // at a high render scale the pixels are already tiny, so 2x anti-aliasing is enough; 4x below that
+    const ms = pr >= 1.4 ? 2 : 4;
     this.all?.forEach(x => { x.depthTexture?.dispose(); x.dispose(); });
     const rt = (w, h, o = {}) => new T.WebGLRenderTarget(Math.max(1, w | 0), Math.max(1, h | 0), { type: T.HalfFloatType, depthBuffer: false, ...o });
-    this.world = rt(W, H, { depthBuffer: true, samples: 4, depthTexture: new T.DepthTexture(W, H, T.UnsignedIntType) });
-    this.mix = rt(W, H, { depthBuffer: true, samples: 4 });
-    this.mir = rt(W / 2, H / 2, { depthBuffer: true, samples: 4, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter });
+    this.world = rt(W, H, { depthBuffer: true, samples: ms, depthTexture: new T.DepthTexture(W, H, T.UnsignedIntType) });
+    this.mix = rt(W, H, { depthBuffer: true, samples: ms });
+    this.mir = rt(W / 4, H / 4, { depthBuffer: true, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); // the wet road blurs it, so a quarter size is plenty
     this.bl = [2, 4, 8, 16, 32, 64].map(k => rt(W / k, H / k)); this.all = [this.world, this.mix, this.mir, ...this.bl];
   }
   pass(mat, to, clear = true) { this.quad.material = mat; this.r.setRenderTarget(to); this.r.autoClear = clear; this.r.render(this.qs, this.qc); this.r.autoClear = true; }
   render(scene, cam, { root, road, bikeInMirror, dz, vp, map, time, ca, fade, sat, zb = 0, sk = 0 }) {
     const r = this.r;
     // 1. mirror image of the world, used by the wet road
-    if (map.wet > 0) {
+    // the reflection is redrawn every 2nd frame on wet roads and every 4th on dry ones
+    this.f = (this.f || 0) + 1;
+    if (map.wet > 0 && (this.mirDirty || this.f % (map.wet > .5 ? 2 : 4) === 0)) { this.mirDirty = 0;
       root.scale.y = -1; root.updateMatrixWorld(true); U.uBend.value.w = -1; road.visible = false;
       cam.layers.set(0); if (bikeInMirror) cam.layers.enable(1);
       r.setRenderTarget(this.mir); r.clear(); r.render(scene, cam);
@@ -63,7 +67,7 @@ export class Pipeline {
     // 2. world
     cam.layers.set(0); cam.layers.enable(2); r.setRenderTarget(this.world); r.clear(); r.render(scene, cam);
     // 3. motion blur by real distance, so near things smear and the skyline stays sharp
-    const b = this.blur.uniforms; b.t.value = this.world.texture; b.d.value = this.world.depthTexture; b.dz.value = dz; b.zb.value = zb; b.sk.value = sk; b.time.value = time % 600; b.ar.value = this.W / this.H; b.vp.value.copy(vp); b.nf.value.set(cam.near, cam.far);
+    const b = this.blur.uniforms; b.t.value = this.world.texture; b.d.value = this.world.depthTexture; b.dz.value = dz; b.zb.value = zb; b.sk.value = sk; b.time.value = time % 600; b.ar.value = this.W / this.H; b.rs.value.set(this.W, this.H); b.vp.value.copy(vp); b.nf.value.set(cam.near, cam.far);
     this.pass(this.blur, this.mix);
     // 4. the bike stays crisp
     cam.layers.set(1); r.autoClear = false; r.setRenderTarget(this.mix); r.clearDepth(); r.render(scene, cam); r.autoClear = true; cam.layers.enable(0);

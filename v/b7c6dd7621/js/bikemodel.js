@@ -224,7 +224,7 @@ export function buildBike(id, cfg) {
   put(b.done(.018), mat, g); put(s.done(.014), mat, steer); g.add(steer);
   for (const [z, r, p] of [[FZ, 0, steer], [RZ, 1, g]]) { const o = put(wheel(cfg.wheels, r, id), mat, p); o.position.set(0, AY, z); spin.push(o); }
   if (clear.p.length) put(clear.done(), uber({ opacity: smoked ? .62 : .15, side: T.DoubleSide, env: 1.6 }), g).renderOrder = 5;
-  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = naked ? 1024 : 512; const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
+  const cv = document.createElement('canvas'); cv.width = 640; cv.height = naked ? 640 : 320; /* about 2.5 texels per screen pixel at the biggest dash size */ const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 8;
   const dash = new T.Mesh(new T.PlaneGeometry(D[4], D[5]), new T.MeshBasicMaterial({ map: tex, transparent: true, color: new T.Color().setScalar(cafe ? .62 : 1.15) })); dash.position.set(D[0], D[1], D[2]); dash.rotation.x = D[3]; (sport ? g : steer).add(dash);
   if (sport) { const fr = new Geo(), m = xf(D[0], D[1] - .009, D[2] - .006, D[3]); fr.slab(D[4] + .02, D[5] + .018, .018, .012, M.sat, m, .004); for (const f of [1, -1]) fr.rod([f * .06, D[1] - .02, D[2] - .01], [f * .06, .93, D[2] - .03], .008, M.sat); put(fr.done(), mat, g); }
   let holo = null;

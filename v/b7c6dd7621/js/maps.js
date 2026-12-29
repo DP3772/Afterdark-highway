@@ -46,7 +46,7 @@ export function makeRoad() {
       // wet mirror: bent by the surface, stretched downwards by roughness
       vec2 off=nn*vec2(.05,.09)*(.3+1.2/(1.+dist*.12)); float str=rough*(.16+.22*near); vec3 R=vec3(0.); float tw=0.;
       float j=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)*(1.-.8*smoothstep(1.,8.,sw));
-      for(int i=0;i<9;i++){ float k=(float(i)+j)/8.-.42; float wg=1.-abs(k)*1.3; R+=min(textureLod(mir,clamp(uv+off+vec2(0.,k*str),.001,.999),rough*4.2+.4).rgb,vec3(10.))*wg; tw+=wg; }
+      for(int i=0;i<6;i++){ float k=(float(i)+j)/5.-.42; float wg=1.-abs(k)*1.3; R+=min(textureLod(mir,clamp(uv+off+vec2(0.,k*str),.001,.999),max(rough*4.2-.6,0.)).rgb,vec3(10.))*wg; tw+=wg; }
       R/=tw; float rk=wet*mix(.22+.5*pud,1.,clamp(F*1.25,0.,1.))*(1.-rough*.35);
       c+=R*rk; 
       vec3 H=normalize(V+uSun); c+=uSunC*pow(max(dot(No,H),0.),mix(160.,14.,rough))*(.05+F)*1.5*sh;
