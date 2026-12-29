@@ -12,7 +12,7 @@ export const BOARDS = {
 export const BARS = [['Speed', s => (.0262 - s.drag) / .0105], ['Turning', s => s.turn / 4.1], ['Hold', s => s.edge / 1.95], ['Paddling', s => (s.paddle - 2.2) / 3.8], ['Balance', s => s.stable / 1.75]];
 /** upgrades for the surfer; each has up to `max` steps */
 export const UPS = {
-  waves: { n: 'More waves', max: 5, cost: [300, 700, 1300, 2200, 3500], say: l => `${3 + l} waves a session` },
+  waves: { n: 'More waves', max: 5, cost: [300, 700, 1300, 2200, 3500], say: l => l >= 5 ? 'Every wave is worth riding' : `${60 + 8 * l}% of the waves are worth riding` },
   size: { n: 'Bigger waves', max: 5, cost: [250, 600, 1200, 2100, 3400], say: l => l ? `Sets up to ${l * 20}% bigger days` : 'Small days only' },
   paddle: { n: 'Paddle strength', max: 4, cost: [200, 500, 1000, 1800], say: l => `Catches waves ${l * 8}% earlier` },
   balance: { n: 'Balance', max: 4, cost: [250, 600, 1200, 2000], say: l => `Stands up to whitewater ${l * 15}% longer` },

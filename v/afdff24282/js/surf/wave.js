@@ -19,16 +19,19 @@ export const NX = 256, NSTEP = 8, PERIOD = NX * NSTEP, vary = new Float32Array(N
 export function varyAt(x, c) { x = x / NSTEP; const i = Math.floor(x), f = sm(x - i), a = ((i % NX) + NX) % NX, b = (a + 1) % NX; return vary[a * 4 + c] * (1 - f) + vary[b * 4 + c] * f; }
 
 export class Wave {
-  constructor(d) {
+  /** spill: a mushy wave whose crest tumbles down the face instead of throwing a lip */
+  constructor(d, spill = 0) {
     const raw = b64(d.data), n = d.m * d.k, dv = new DataView(raw.buffer), i16 = (o, s) => Float64Array.from({ length: n }, (_, i) => dv.getInt16((o * n + i) * 2, true) * s), u8 = (o, a, b) => Float64Array.from({ length: n }, (_, i) => a + raw[n * 6 + o * n + i] / 255 * (b - a));
     const ch = [i16(0, .0008), i16(1, .0002), i16(2, .0008), u8(0, 0, Math.PI), u8(1, 0, Math.PI), u8(2, 0, 2), u8(3, -1, 4), u8(4, -2, 2)];
-    this.c = d.c; this.td = d.td; this.t0 = d.ta; this.K = Math.floor((d.tc - d.ta) / DT) + 1; const K = this.K;
+    this.c = d.c; this.td = spill ? .15 : d.td; this.spill = spill; this.t0 = d.ta; this.K = Math.floor((d.tc - d.ta) / DT) + 1; const K = this.K;
     const lin = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / n), tt = [...lin(d.ta, 0, d.na), ...lin(0, d.td, d.nb), ...Array.from({ length: d.nc }, (_, i) => d.td + (d.tc - d.td) * i / (d.nc - 1))];
     const mi = Array.from({ length: d.m }, (_, i) => i), at = Float64Array.from({ length: M }, (_, i) => i * (d.m - 1) / (M - 1)), ta = Float64Array.from({ length: K }, (_, i) => d.ta + i * DT);
     const f = this.f = ch.map((a, c) => { const wide = new Float64Array(d.k * M), out = new Float32Array(K * M); for (let k = 0; k < d.k; k++) wide.set(spline(mi, a.subarray(k * d.m, (k + 1) * d.m), at), k * M); const col = new Float64Array(d.k); for (let i = 0; i < M; i++) { for (let k = 0; k < d.k; k++) col[k] = wide[k * M + i]; const r = spline(tt, col, ta); for (let k = 0; k < K; k++) out[k * M + i] = r[k]; } return out; });
     const sc = (M - 1) / (d.m - 1); this.inner = d.inner * sc; this.tip = d.tip * sc; this.crest = d.crest * sc;
     // light and thickness must stay in range after smoothing
     for (let i = 0; i < K * M; i++) { f[1][i] = Math.max(f[1][i], -.02); f[3][i] = cl(f[3][i], 0, Math.PI); f[4][i] = cl(f[4][i], 0, Math.PI); f[5][i] = Math.max(f[5][i], .004); }
+    // the front of the broken wave stands on the flat water: no fold under its foot
+    for (let k = 0; k < K; k++) { let w = spill ? cl((ta[k] + .5) / .5, 0, 1) : cl((ta[k] - d.td - .35) / .45, 0, 1); w = w * w * (3 - 2 * w); if (w <= 0) continue; let m = f[0][k * M + M - 1], y = f[1][k * M + M - 1]; const lean = spill ? .6 : .35, top = (() => { let b = 0; for (let i = 1; i < M; i++) if (f[1][k * M + i] > f[1][k * M + b] + 1e-5) b = i; return b; })(); for (let i = M - 2; i >= 0; i--) { const j = k * M + i, y0 = f[1][j], y1 = i < top ? Math.min(y, y0) : y0; m = Math.max(m + lean * Math.max(0, i < top ? y - y1 : 0), f[0][j]); y = y1; f[0][j] += (m - f[0][j]) * w; f[1][j] += (y1 - y0) * w; } }
     const A = new Float32Array(K * M * 4), B = new Float32Array(K * M * 4);
     for (let k = 0; k < K; k++) for (let i = 0; i < M; i++) { const j = k * M + i, a = k * M + Math.max(0, i - 1), b = k * M + Math.min(M - 1, i + 1); A.set([f[0][j], f[1][j], f[2][j], f[5][j]], j * 4); B.set([f[3][j], f[4][j], f[0][b] - f[0][a], f[1][b] - f[1][a]], j * 4); }
     const tex = (a, w, h) => { const t = new T.DataTexture(a, w, h, T.RGBAFormat, T.FloatType); t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true; return t; };
