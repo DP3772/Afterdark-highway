@@ -136,8 +136,7 @@ function draw(dt, now) {
   if (inMenu) { const sideways = asp > 1.1 && !G.studio && free, fw = sideways ? free[1] - free[0] : 0, a = G.orbit + Math.sin(now * .17) * .05, r = G.studio ? 2.75 : asp < 1 ? 4.5 : 4.1 * (sideways ? clamp(400 / Math.max(fw, 1), 1, 1.55) : 1), e = G.el; cam.position.set(G.x + Math.sin(a) * r * Math.cos(e), .62 + Math.sin(e) * r, Math.cos(a) * r * Math.cos(e)); cam.rotation.set(0, 0, 0); cam.up.set(0, 1, 0); cam.lookAt(G.x + (asp > 1.1 && !G.studio && !free ? 1.05 * Math.cos(a) : 0), asp < 1 ? -.02 : .55, asp > 1.1 && !G.studio && !free ? -1.05 * Math.sin(a) : 0); fov += (44 - fov) * Math.min(1, dt * 7);
     // centre the bike in the space the garage panel leaves free
     if (sideways) { const [W, H] = size(); cam.setViewOffset(W, H, W / 2 - (free[0] + free[1]) / 2, 0, W, H); } else if (cam.view) cam.clearViewOffset(); }
-  else if (cam.view) cam.clearViewOffset();
-  else { const E = bike.eye, l = G.lean * .62; const c = Math.cos(G.lean), s = Math.sin(G.lean); const ct = Math.cos(th), st2 = Math.sin(th), rz = E[1] - RZ; cam.position.set(G.x - s * E[0] * .8 + sx, E[0] * (.25 + c * .75) + sy - G.tilt * .75 - G.brake * .025 + E[0] * (ct - 1) - rz * st2, E[1] + G.boost * .05 - G.brake * .04 + E[0] * st2 + rz * (ct - 1)); cam.rotation.set(E[2] - G.brake * .035 + G.boost * .012 + th * .8, 0, l + fall * .55, 'YXZ'); fov += (60 + kv * 13 + G.boost * 9 - fov) * Math.min(1, dt * 5); }
+  else { if (cam.view?.enabled) cam.clearViewOffset(); const E = bike.eye, l = G.lean * .62; const c = Math.cos(G.lean), s = Math.sin(G.lean); const ct = Math.cos(th), st2 = Math.sin(th), rz = E[1] - RZ; cam.position.set(G.x - s * E[0] * .8 + sx, E[0] * (.25 + c * .75) + sy - G.tilt * .75 - G.brake * .025 + E[0] * (ct - 1) - rz * st2, E[1] + G.boost * .05 - G.brake * .04 + E[0] * st2 + rz * (ct - 1)); cam.rotation.set(E[2] - G.brake * .035 + G.boost * .012 + th * .8, 0, l + fall * .55, 'YXZ'); fov += (60 + kv * 13 + G.boost * 9 - fov) * Math.min(1, dt * 5); }
   // after a fall the view leaves the rider's eyes and settles behind the sliding bike
   if (cb > 0) { q0.copy(cam.quaternion); p0.copy(cam.position); const d = G.dir || 1, o = G.mode === 'over' ? now * .06 : 0; p1.set(G.x - d * (2.2 + Math.sin(o)), 1.35 + cb * .25, 3.4 + Math.cos(o) * .4); cam.position.copy(p1); cam.up.set(0, 1, 0); cam.lookAt(G.x, .3, -.4); cam.position.lerpVectors(p0, p1, cb); cam.quaternion.slerpQuaternions(q0, cam.quaternion, cb); }
   if (window.dev?.free) { const F = window.dev.free; cam.position.set(F[0], F[1], F[2]); cam.rotation.set(F[3], F[4], 0, 'YXZ'); fov = F[5]; b.visible = false; } else b.visible = true;
@@ -164,7 +163,7 @@ function frame(ms) {
   ft += (Math.min(80, raw) - ft) * .05; slowT += dt; settle -= dt; if (slowT > 1) { slowT = 0; slowN = ft > 19 && settle < 0 ? slowN + 1 : 0; fastN = ft < 16.9 ? fastN + 1 : 0; if (slowN > 0 && pr > floor) { slowN = 0; pr = Math.max(floor, pr * .93); resize(); } else if (fastN > 2 && pr < cap && !G.capped) { fastN = 0; const was = pr; pr = Math.min(cap, pr * 1.04); G.tries = (G.tries || 0) + (was < cap ? 1 : 0); if (G.tries > 14) G.capped = 1; resize(); } }
   update(dt); draw(dt, ms / 1000); ui.tick(G, st);
   fpsN++; fpsT += raw; if (fpsT > 500) { if (S.fps) ui.fps(fpsN * 1000 / fpsT, pr); fpsN = fpsT = 0; }
-  sound({ on: S.sound && G.mode !== 'menu', rpm: G.rpm, thr: inp.brake ? 0 : 1, kmh: G.v * 3.6 * G.slow, ev: BIKES[S.cur].dash === 'holo', rain: map.rain, boost: G.boost });
+  sound({ on: S.sound && G.mode !== 'menu', rpm: G.rpm, thr: inp.brake ? 0 : 1, kmh: G.v * 3.6 * G.slow, ev: BIKES[S.cur].dash === 'holo', rain: map.rain, boost: G.boost, eng: S.bikes[S.cur]?.parts?.engine || 0 });
 }
 function controls() {
   let id = null, x0 = 0; const z = $('steer');

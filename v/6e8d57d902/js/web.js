@@ -31,5 +31,16 @@ async function awake() {
 }
 new MutationObserver(awake).observe(B, { attributes: true, attributeFilter: ['data-mode'] }); document.addEventListener('visibilitychange', awake);
 
+// ---------- a newer version of the game: load it in the garage, never during a ride or with a window open ----------
+const mine = import.meta.url.match(/\/v\/(\w+)\//)?.[1]; let newer = '', asked = Date.now();
+const idle = () => B.dataset.mode === 'menu' && !document.hidden && !document.querySelector('.up') && document.getElementById('setbox')?.hidden !== false;
+function swap() { // one try per version every five minutes, so a slow or half finished update can never make it loop
+  if (!newer || !idle()) return; try { const [v, t] = (sessionStorage.getItem('afterdark-tried') || '').split(' '); if (v === newer && Date.now() - t < 3e5) return; sessionStorage.setItem('afterdark-tried', newer + ' ' + Date.now()); } catch { return; } location.reload();
+}
+async function look() {
+  if (!mine || document.hidden) return; if (Date.now() - asked > 20000) { asked = Date.now(); try { const r = await fetch('./sw.js', { cache: 'no-store' }), v = r.ok && (await r.text()).match(/const V = '(\w+)'/)?.[1]; /* the one file the offline copy never answers itself */ if (v && v !== mine) newer = v; } catch { } } swap();
+}
+document.addEventListener('visibilitychange', look); addEventListener('pageshow', look); new MutationObserver(() => { if (B.dataset.mode === 'menu') look(); }).observe(B, { attributes: true, attributeFilter: ['data-mode'] });
+
 // ---------- offline play ----------
 if ('serviceWorker' in navigator && isSecureContext) { const go = () => navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => { }); document.readyState === 'complete' ? go() : addEventListener('load', go); }
