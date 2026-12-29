@@ -173,6 +173,7 @@ const GFX = [{ start: 2, floor: 1.5, cap: 2, det: 2 }, { start: 1.5, floor: 1, c
 // when the frame rate stays low the game drops a detail level before it lowers the picture's sharpness, and raises detail again last
 const DET = [{ shN: 0, lod: 45, ls: .55 }, { shN: 5, lod: 60, ls: .75 }, { shN: 12, lod: 80, ls: 1 }];
 let det = 2, detMax = 2, detUp = 0;
+let alt = null; // the surf game while it is open
 let last = 0, paused = false, pr = 1, slowT = 0, ft = 16, cap = 2, floor = 1, slowN = 0, fastN = 0, settle = 0, fpsT = 0, fpsN = 0;
 // PCs and Chromebooks (mouse or trackpad) start lighter until the player picks a Graphics level: laptops often have small graphics chips
 const desk = matchMedia('(hover: hover) and (pointer: fine)').matches; document.documentElement.classList.toggle('desk', desk);
@@ -184,9 +185,9 @@ function regfx() { const g = gfx(); pr = g.start; detMax = det = g.det; detUp = 
 function frame(ms) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (ms - last) / 1000 || .016), raw = ms - last; last = ms; if (paused || document.hidden) return;
   ft += (Math.min(80, raw) - ft) * .05; slowT += dt; settle -= dt; if (slowT > 1) { slowT = 0; slowN = ft > 19 && settle < 0 ? slowN + 1 : 0; fastN = ft < 16.9 ? fastN + 1 : 0; if (slowN > 0 && det > 0) { slowN = 0; det--; settle = 2.5; } else if (slowN > 0 && pr > floor) { slowN = 0; pr = Math.max(floor, pr * .93); resize(); } else if (fastN > 4 && det < detMax && (pr >= cap || G.capped) && detUp < 3) { fastN = 0; det++; detUp++; settle = 2.5; } else if (fastN > 2 && pr < cap && !G.capped) { fastN = 0; const was = pr; pr = Math.min(cap, pr * 1.04); G.tries = (G.tries || 0) + (was < cap ? 1 : 0); if (G.tries > 14) G.capped = 1; resize(); } }
-  update(dt); draw(dt, ms / 1000); ui.tick(G, st);
+  if (alt) alt.frame(dt); else { update(dt); draw(dt, ms / 1000); ui.tick(G, st); }
   fpsN++; fpsT += raw; if (fpsT > 500) { if (S.fps) ui.fps(fpsN * 1000 / fpsT, pr, det); fpsN = fpsT = 0; }
-  sound({ on: S.sound && G.mode !== 'menu', rpm: G.rpm, thr: inp.brake ? 0 : 1, kmh: G.v * 3.6 * G.slow, ev: BIKES[S.cur].dash === 'holo', rain: map.rain, boost: G.boost, eng: S.bikes[S.cur]?.parts?.engine || 0 });
+  if (!alt) sound({ on: S.sound && G.mode !== 'menu', rpm: G.rpm, thr: inp.brake ? 0 : 1, kmh: G.v * 3.6 * G.slow, ev: BIKES[S.cur].dash === 'holo', rain: map.rain, boost: G.boost, eng: S.bikes[S.cur]?.parts?.engine || 0 });
 }
 function controls() {
   let id = null, x0 = 0; const z = $('steer');
@@ -196,7 +197,7 @@ function controls() {
   for (const k of ['brake', 'boost', 'wheel']) { const b = $('b-' + k); b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); inp[k] = 1; b.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { inp[k] = 0; b.classList.remove('on'); }); }
   // keyboard: riding, the garage, the end screen and the boxes, for PCs and Chromebooks
   const open = id => !$(id).hidden, click = id => { const b = $(id); if (b && !b.hidden && !b.disabled) b.click(); };
-  const key = (e, d) => { const K = e.key.length === 1 ? e.key.toLowerCase() : e.key, k = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowDown: 'brake', s: 'brake', ArrowUp: 'wheel', w: 'wheel', ' ': 'boost', Shift: 'boost' }[K];
+  const key = (e, d) => { if (alt) return alt.key(e, d); const K = e.key.length === 1 ? e.key.toLowerCase() : e.key, k = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowDown: 'brake', s: 'brake', ArrowUp: 'wheel', w: 'wheel', ' ': 'boost', Shift: 'boost' }[K];
     if (!d) { if (k) inp[k] = 0; return; } // a key let go always lets go, whatever screen is showing
     if (/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName || '') || document.querySelector('.up')) return; // typing, or the save code window is open
     if (k && G.mode === 'ride' && !paused) { inp[k] = 1; e.preventDefault(); return; } if (e.repeat) return;
@@ -206,10 +207,14 @@ function controls() {
     if (G.mode === 'menu') { if (document.body.classList.contains('seat')) { if (K === 'Escape') click('seatback'); return; }
       if (K === 'Enter') { click('go'); e.preventDefault(); } else if (K === 'Escape') click('b-set'); else if (K === 'f') document.querySelector('.b-full')?.click();
       else if (K === 'ArrowLeft' || K === 'ArrowRight') { G.orbit += K === 'ArrowLeft' ? .25 : -.25; e.preventDefault(); } else if ('1234'.includes(K) && K !== ' ') document.querySelectorAll('[data-t]')[+K - 1]?.click(); } };
-  addEventListener('keydown', e => key(e, 1)); addEventListener('keyup', e => key(e, 0)); addEventListener('blur', () => { if (!desk) return; letGo(); if (G.mode === 'ride' && !paused) ui.pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { inp.l = inp.r = inp.brake = inp.boost = inp.drag = inp.wheel = 0; if (G.mode === 'ride') ui.pause(true); } }); document.addEventListener('contextmenu', e => e.preventDefault());
+  addEventListener('keydown', e => key(e, 1)); addEventListener('keyup', e => key(e, 0)); addEventListener('blur', () => { if (!desk) return; if (alt) return alt.hide(); letGo(); if (G.mode === 'ride' && !paused) ui.pause(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { alt?.hide(); inp.l = inp.r = inp.brake = inp.boost = inp.drag = inp.wheel = 0; if (G.mode === 'ride') ui.pause(true); } }); document.addEventListener('contextmenu', e => e.preventDefault());
 }
 export const game = { begin, menu, setBike, setMap: async id => { $('load').hidden = false; try { await loadMap(id); await new Promise(r => setTimeout(r, 30)); setMap(id); } catch { ui.toast('That map could not load. Try again.'); } $('load').hidden = true; }, setPaused: p => { paused = p; if (p) sound({ on: 0, rpm: 0, thr: 0, kmh: 0, rain: 0, boost: 0 }); }, G, inp, preview: c => { bike && root.remove(bike.g); bike = buildBike(c.id, c); root.add(bike.g); dashT = 0; }, seat: on => { G.seat = on ? 1 : 0; } };
+// Bikes or surfing: the surf files load only when it is picked
+const host = { R, P, ui, asp: () => asp, det: () => det, desk: () => desk, take: a => { alt = a; G.mode = 'surf'; ui.mode('surf'); sound({ on: 0, rpm: 0, thr: 0, kmh: 0, rain: 0, boost: 0 }); }, give: () => { alt = null; R.setRenderTarget(null); menu(); } }; let surf;
+export async function pickGame(k) { if ((k === 'surf') === !!alt) return; if (k !== 'surf') { surf.leave(); mark(); return; } if (!surf) { $('load').textContent = 'Waxing the board'; $('load').hidden = false; try { surf = await import('./surf/surf.js'); surf.mount(host); } catch { surf = null; $('load').hidden = true; ui.toast('Surfing could not load. Check your connection and try again.', 4000); return; } } await surf.enter(); mark(); }
+const mark = () => document.querySelectorAll('#gpick button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.game === 'surf') === !!alt)); document.querySelectorAll('#gpick button').forEach(b => b.onclick = () => pickGame(b.dataset.game)); mark();
 setTimeout(async () => {
-  if (!LIST.some(m => m.id === S.map)) S.map = 'tokyo'; try { await loadMap(S.map); } catch { S.map = 'tokyo'; await loadMap('tokyo'); } { const g = gfx(); pr = g.start; det = detMax = g.det; } setMap(S.map); setBike(); resize(); addEventListener('resize', resize); addEventListener('gfx', regfx); controls(); initUI(game); menu(); $('load').hidden = true; requestAnimationFrame(t => { last = t; frame(t); }); connect(async () => { ui.refresh(); if (G.mode === 'menu') { if (!LIST.some(m => m.id === S.map)) S.map = 'tokyo'; await loadMap(S.map); setMap(S.map); setBike(); } });
-  if (location.hostname === 'localhost') window.dev = { get det() { return det; }, get pr() { return pr; }, R, scene, G, S, inp, update, draw, begin, setMap, setBike, cars, spawn, P, resize, pause: p => paused = p };
+  if (!LIST.some(m => m.id === S.map)) S.map = 'tokyo'; try { await loadMap(S.map); } catch { S.map = 'tokyo'; await loadMap('tokyo'); } { const g = gfx(); pr = g.start; det = detMax = g.det; } setMap(S.map); setBike(); resize(); addEventListener('resize', resize); addEventListener('gfx', regfx); controls(); initUI(game); menu(); $('load').hidden = true; requestAnimationFrame(t => { last = t; frame(t); }); connect(async () => { ui.refresh(); alt?.refresh(); if (G.mode === 'menu') { if (!LIST.some(m => m.id === S.map)) S.map = 'tokyo'; await loadMap(S.map); setMap(S.map); setBike(); } });
+  if (location.hostname === 'localhost') window.dev = { get det() { return det; }, get pr() { return pr; }, R, scene, G, S, inp, update, draw, begin, setMap, setBike, cars, spawn, P, resize, pickGame, get surf() { return surf; }, frame, pause: p => paused = p };
 }, 30);
