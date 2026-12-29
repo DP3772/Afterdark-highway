@@ -68,11 +68,11 @@ export const small = (g, ...m) => m.forEach(o => { o.layers.set(2); g.add(o); })
  * The bigger a thing is, the further it shows (its size in metres x `k`, and twice that where it cannot dissolve softly); big landmarks and ground always stay. Lists are refreshed a few times per 100 m, one mesh at a time.
  */
 export function trim(g, k = 110, near = 230) {
-  const uses = new Map(), L = [], S = 30; g.traverse(m => { if (m.isInstancedMesh) uses.set(m.geometry, (uses.get(m.geometry) || 0) + 1); });
+  const uses = new Map(), L = [], S = 30; g.traverse(m => { if (m.isInstancedMesh) for (const x of [m.geometry, m.material]) uses.set(x, (uses.get(x) || 0) + 1); });
   g.traverse(m => {
     if (!m.isInstancedMesh || m.count < 14 || uses.get(m.geometry) > 1) return; const geo = m.geometry, n = m.count, M = m.instanceMatrix.array.slice(); if (!geo.boundingBox) geo.computeBoundingBox(); const b = geo.boundingBox; let size = 0, reach = 0;
     for (let i = 0; i < n; i++) { const c = a => Math.hypot(M[i * 16 + a], M[i * 16 + a + 1], M[i * 16 + a + 2]), sx = c(0), sy = c(4), sz = c(8), turned = Math.abs(M[i * 16 + 8]) > .5 * sz, w = (b.max.x - b.min.x) * sx, d = (b.max.z - b.min.z) * sz; size = Math.max(size, (b.max.y - b.min.y) * sy, turned ? d : w); reach = Math.max(reach, w, d); }
-    const fade = m.material.uniforms?.uFade, far = Math.max(near, size * k * (fade ? 1 : 2)), back = Math.max(60, reach + 40); if (far + back + S > LOOP) return; if (fade && fade.value.y > far) fade.value.set(far * .78, far);
+    const own = m.material, fade = uses.get(own) === 1 && /farFade\(/.test(own.fragmentShader || '') && own.uniforms.uFade, far = Math.max(near, size * k * (fade ? 1 : 2)), back = Math.max(60, reach + 40); if (far + back + S > LOOP) return; if (fade && fade.value.y > far) fade.value.set(far * .78, far);
     const at = Object.values(geo.attributes).filter(a => a.isInstancedBufferAttribute).map(a => ({ a, all: a.array.slice(), n: a.itemSize })); at.push({ a: m.instanceMatrix, all: M, n: 16 }); at.forEach(x => x.a.setUsage(T.DynamicDrawUsage)); L.push({ m, n, M, at, far, back, cell: NaN, off: L.length * 7.3 });
   });
   const up = g.updateMatrixWorld; g.updateMatrixWorld = function (f) {
