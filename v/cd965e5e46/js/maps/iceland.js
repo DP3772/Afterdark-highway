@@ -271,7 +271,7 @@ float MH(vec2 p,int n,float land){float r=length(p),en=ss(5.2,8.6,r+1.6*(vn(p*.3
 vec4 G=GL(p);h=mix(h,1.12+.4*ss(.2,1.,G.w)+.05*rdg(p*.5,min(n,3)),G.w*.92);float ic=.035+.86*pow(clamp((p.y-6.4)/8.6,0.,1.),1.15)+.05*(1.-G.y*G.y);h=mix(h,ic,ss(2.1,.85,abs(G.y))*ss(6.1,7.,p.y+.4)*(1.-ss(.5,1.,G.w)));return h*land;}
 `;
 
-export default{bend:1,hill:.7,
+export default{start:800,bend:1,hill:.7,
  sky:SKYH.replace('void main()',MOUNT+'void main()')+`
 vec3 D=vec3(sin(az)*cos(el),sin(el),cos(az)*cos(el));
 c=mix(vec3(.03,.05,.068),vec3(.009,.018,.04),ss(0.,.22,el));c=mix(c,vec3(.004,.009,.028),ss(.25,1.2,el));

@@ -27,7 +27,7 @@ function crashStart() { G.mode = 'crash'; G.crashT = 0; G.spin = 0; G.shake = .8
 // ---------- world ----------
 let map, world, dome, sky, bike, pools = [], wheels, tmat;
 function setMap(id) {
-  map = MAPS[id]; const u = road.material.uniforms, C = (t, a) => t.setRGB(...a);
+  map = MAPS[id]; G.s = map.start ?? 40; const u = road.material.uniforms, C = (t, a) => t.setRGB(...a);
   if (world) { root.remove(world, dome); world.traverse(o => { o.geometry?.dispose(); const m = o.material; if (m) { m.map?.dispose(); for (const u of Object.values(m.uniforms || {})) if (u?.value?.isTexture) u.value.dispose(); m.dispose?.(); } }); sky.dispose(); pools.forEach(p => { root.remove(p.m); p.m.geometry.dispose(); }); root.remove(wheels); wheels.geometry.dispose(); }
   world = map.build(); sky = bakeSky(R, map.sky); dome = makeDome(sky.texture, map.low); root.add(world, dome);
   C(U.uFog.value, map.fog); U.uFogD.value = map.fogD; U.uLamp.value.set(...map.lamp); U.uLampP.value.set(...map.lampP); U.uSun.value.set(...map.sun).normalize(); C(U.uSunC.value, map.sunC);

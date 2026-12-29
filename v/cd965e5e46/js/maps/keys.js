@@ -348,7 +348,7 @@ vec3 c=o.rgb*(vec3(.62,.74,.92)+uSunC*.77)*.6;float T=fd*uFogD;T=exp(-T*T);dk=mi
  const sgm=signs([as(2,green((x,w,h)=>[['Islamorada',4],['Marathon',36],['Key West',86]].forEach(([t,n],i)=>{tx(x,t,h*.14,h*(.24+i*.27),h*.2,'left');tx(x,n,w-h*.14,h*(.24+i*.27),h*.2,'right');}))),mm('86'),mm('85'),as(3.06,green((x,w,h)=>tx(x,'Long Key Channel',w/2,h/2,h*.36,'center',w*.86))),board('#f6f6f2','#15171a',[['SPEED',.19,.16],['LIMIT',.36,.16],['55',.7,.42]],.79),board('#f4ecd6','#1f5c74',[['TIDE & TANGLE BAIT CO.',.52,.52]],6),board('#17627a','#fff3cf',[['LIVE SHRIMP',.24,.22],['ICE · RODS · BAIT',.5,.15],['COLD DRINKS',.75,.2]],1.52),board('#fbf4e2','#b5452c',[['SALTY HERON',.3,.24],['MARINA',.58,.3],['BOAT RENTALS · FUEL',.84,.11]],1.64),board('#138a55','#d9f5e2',[['17',.53,.55]],1),as(1,(x,w,h)=>{x.clearRect(0,0,w,h);x.fillStyle='#d2372c';x.beginPath();x.moveTo(w/2,h*.02);x.lineTo(w*.98,h*.94);x.lineTo(w*.02,h*.94);x.fill();x.fillStyle='#fff';tx(x,'18',w/2,h*.66,h*.34);})],384,192,SG,1.05);sgm.userData.k=[0,500];small(sgm);
  return g;
 }
-export default{ bend: .6, hill: .2,
+export default{start:430, bend: .6, hill: .2,
  sky:SKYH.replace('void main(){',PNOISE+SKC+`\n#define ss smoothstep\n
 float wy(vec2 p,float per){vec2 i=floor(p),f=fract(p);float m=2.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),r=g+vec2(ph(i+g,per),ph(i+g+vec2(57.,0.),per))-f;m=min(m,dot(r,r));}return 1.-sqrt(m);}
 float bil(vec2 p,float per){p+=.35*vec2(pn(p*2.+9.,per*2.),pn(p*2.+31.,per*2.));return.44*wy(p,per)+.26*wy(p*2.+3.,per*2.)+.16*wy(p*4.+5.,per*4.)+.09*wy(p*8.+1.,per*8.)+.05*pn(p*23.,per*23.);}
