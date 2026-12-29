@@ -26,17 +26,17 @@ const v3 = v => `vec3(${v.x.toFixed(4)},${v.y.toFixed(4)},${v.z.toFixed(4)})`, d
 const FS = `varying vec3 vN,vP,vR; varying vec2 vU; varying vec4 vX; uniform sampler2D tSkin,tHair,noi; uniform vec3 cSkin,cHair,cShort,cPanel,uBand; uniform float uSuit; ${LIT}
   void main(){ vec3 N=normalize(vN),V=normalize(cameraPosition-vP),c; float ao=vX.x;
   #if PART == 0
-    vec3 t=texture2D(tSkin,vec2(vU.x,1.-vU.y)).rgb; vec3 a=cSkin*t*t*1.35; vec3 R=vec3(abs(vR.x),vR.yz); float n=texture2D(noi,vR.xy*3.1+vR.z).a;
+    vec3 t=texture2D(tSkin,vec2(vU.x,1.-vU.y)).rgb; vec3 a=cSkin*t*t*1.35; vec3 R=vec3(abs(vR.x),vR.yz); a=mix(a,cHair*.55,smoothstep(.012,.035,R.y-1.60-(R.z+.08)*.95)); /* the scalp is as dark as the hair */ float n=texture2D(noi,vR.xy*3.1+vR.z).a;
     float d=1.; if(uSuit>1.5) d=min(min(R.y-.118,1.508+R.z*.35-R.y),-dot(R-${v3(J.wrL)},${v3(dirOf(J.elL, J.wrL))})-.022); else if(uSuit>.5) d=min(min(R.y-.60,1.508+R.z*.35-R.y),-dot(R-${v3(J.elL)},${v3(dirOf(J.shL, J.elL))})-.10); else d=-1.; if(R.y>1.52) d=-1.;
     float suit=smoothstep(-.0012,.0012,d); float wet=.35+.65*smoothstep(.35,.7,n);
-    vec3 s=lit(a,N,V,mix(.46,.30,wet),.034,ao,.12); float nl=dot(N,L); vec3 bleed=max((nl+vec3(.42,.16,.08))/vec3(1.42,1.16,1.08),0.)-max((nl+.12)/1.12,0.); s+=a*sunC*uSv*.30*max(bleed,-.02)*(.5+.5*ao); s+=a*vec3(.9,.22,.10)*sunC*uSv*.035*pow(clamp(1.-dot(N,V),0.,1.),2.)*max(dot(-V,L)*.5+.5,0.);
+    vec3 s=lit(a,N,V,mix(.60,.44,wet),.030,ao,.14); float nl=dot(N,L); vec3 bleed=max((nl+vec3(.42,.16,.08))/vec3(1.42,1.16,1.08),0.)-max((nl+.12)/1.12,0.); s+=a*sunC*uSv*.15*max(bleed,-.02)*(.5+.5*ao); s+=a*vec3(.9,.22,.10)*sunC*uSv*.035*pow(clamp(1.-dot(N,V),0.,1.),2.)*max(dot(-V,L)*.5+.5,0.);
     if(suit>0.){ float arm=smoothstep(.17,.20,R.x)*step(1.02,R.y), side=(1.-smoothstep(.0,.006,abs(R.z+.012+.02*sin(R.y*9.))-.026))*(1.-arm)*step(.72,R.y); vec3 k=mix(vec3(.016,.017,.019),vec3(.026,.028,.032),n*.6); k=mix(k,uBand*.55,side*.85); float seam=(1.-smoothstep(.0015,.0035,abs(abs(R.z+.012+.02*sin(R.y*9.))-.029)))*(1.-arm)+(1.-smoothstep(.0015,.0035,abs(R.y-1.03)))+(1.-smoothstep(.0015,.0035,abs(R.x-.185)))*step(1.2,R.y)+(1.-smoothstep(.002,.004,abs(d-.012))); k*=1.-.55*min(seam,1.); vec3 w=lit(k,N,V,mix(.62,.42,wet*.6),.045,ao,.05); s=mix(s,w,suit); }
     c=s;
   #elif PART == 1
     if(!gl_FrontFacing){ N=-N; ao*=.45; } float y=vR.y, az=vU.x; vec3 a=cShort; float p=(1.-smoothstep(.0,.004,abs(az-.5)-.085-.03*(vU.y-.3))); a=mix(a,cPanel,p); a=mix(a,uBand,(1.-smoothstep(.001,.0035,abs(abs(az-.5)-.095-.03*(vU.y-.3))))*.9); a=mix(a,cShort*1.5,smoothstep(.93,.95,vU.y)*.4); float w=texture2D(noi,vec2(az*5.,vU.y*3.)).b; a*=.86+.28*w; c=lit(a,N,V,.66,.035,ao,.10)+a*sunC*uSv*.05*pow(clamp(1.-dot(N,V),0.,1.),3.);
   #elif PART == 2
     vec3 h=texture2D(tHair,vU).rgb; float lod=clamp(fwidth(vU.x)*256.,0.,1.); if(h.r<mix(.42,.25,lod)) discard; if(dot(N,V)<0.) N=normalize(N-V*dot(N,V)*1.3); vec3 dx=dFdx(vP),dy=dFdy(vP); float a1=dFdx(vU.y),a2=dFdy(vU.y); vec3 Tn=dx*dFdy(vU.x)*0.+dx*a1+dy*a2; Tn-=N*dot(N,Tn); Tn=normalize(Tn+vec3(0.,-1e-6,0.));
-    vec3 a=cHair*(.30+1.35*h.g)*(.62+.75*vX.y); vec3 H=normalize(L+V); float th=dot(Tn,H), s1=pow(max(1.-th*th,0.),70.), s2=pow(max(1.-(th+.12)*(th+.12),0.),18.); c=lit(a,N,V,.62,.02,vX.x*(.55+.45*h.g),.30); c+=sunC*uSv*max(dot(N,L)*.6+.4,0.)*vX.x*(vec3(.030)*s1+a*.35*s2); c+=a*sunC*uSv*.25*pow(max(dot(-V,L),0.),4.);
+    vec3 a=cHair*(.30+1.35*h.g)*(.62+.75*vX.y); vec3 H=normalize(L+V); float th=dot(Tn,H), s1=pow(max(1.-th*th,0.),70.), s2=pow(max(1.-(th+.12)*(th+.12),0.),18.); c=lit(a,N,V,.95,.012,vX.x*(.55+.45*h.g),.30); c+=sunC*uSv*max(dot(N,L)*.6+.4,0.)*vX.x*(vec3(.030)*s1+a*.35*s2); c+=a*sunC*uSv*.25*pow(max(dot(-V,L),0.),4.);
   #else
     vec2 e=(vU-.5)*2.; float r=length(e-vec2(0.,-.02)); vec3 a=mix(vec3(.62,.58,.55),vec3(.10,.045,.018)*(.7+.8*texture2D(noi,e*.7).a),(1.-smoothstep(.46,.50,r))); a=mix(a,vec3(.004),(1.-smoothstep(.18,.21,r))); a*=mix(.25,1.,(1.-smoothstep(.25,.75,e.y+.1)))*.9; c=lit(a,N,V,.08,.04,.55,.2);
   #endif
