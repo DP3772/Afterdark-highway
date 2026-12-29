@@ -4,7 +4,7 @@ export function startAudio() {
   if (A) { A.resume?.(); return; } try { A = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
   const g = v => { const n = A.createGain(); n.gain.value = v; return n; }, len = A.sampleRate * 2, b = A.createBuffer(1, len, A.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
   const noise = (type, f, q, v) => { const s = A.createBufferSource(); s.buffer = b; s.loop = true; const F = A.createBiquadFilter(); F.type = type; F.frequency.value = f; F.Q.value = q; const G = g(v); s.connect(F).connect(G).connect(N.master); s.start(); return { F, G }; };
-  N.master = g(0); const c = A.createDynamicsCompressor(); N.master.connect(c).connect(A.destination);
+  N.master = g(0); const c = A.createDynamicsCompressor(); N.mf = A.createBiquadFilter(); N.mf.type = 'lowpass'; N.mf.frequency.value = 20000; N.master.connect(N.mf).connect(c).connect(A.destination);
   N.lp = A.createBiquadFilter(); N.lp.type = 'lowpass'; N.lp.Q.value = 2; N.eng = g(0); const sh = A.createWaveShaper(), cu = new Float32Array(257); for (let i = 0; i < 257; i++) cu[i] = Math.tanh((i / 128 - 1) * 2.6); sh.curve = cu; N.lp.connect(sh).connect(N.eng).connect(N.master);
   N.osc = [['sawtooth', .5, .5], ['sawtooth', 1, .32], ['square', .25, .26], ['triangle', 2.01, .2]].map(([t, m, v]) => { const o = A.createOscillator(); o.type = t; o.connect(g(v)).connect(N.lp); const G = g(v); o.disconnect(); o.connect(G).connect(N.lp); o.start(); return { o, m, G, v }; });
   N.wind = noise('bandpass', 500, .5, 0); N.rain = noise('highpass', 3800, .3, 0); N.buf = b;
@@ -16,5 +16,8 @@ export function sound({ on, rpm, thr, kmh, ev, rain, boost, tunnel }) {
   N.wind.F.frequency.setTargetAtTime(260 + kmh * 5, t, .1); N.wind.G.gain.setTargetAtTime(Math.min(.5, (kmh / 330) ** 1.7) * .75 + boost * .12, t, .1); N.rain.G.gain.setTargetAtTime(rain * .035, t, .3);
 }
 function burst(f0, f1, dur, v, type = 'bandpass', pan = 0) { if (!A) return; const t = A.currentTime, s = A.createBufferSource(), F = A.createBiquadFilter(), G = A.createGain(), P = A.createStereoPanner?.(); s.buffer = N.buf; F.type = type; F.Q.value = 1; F.frequency.setValueAtTime(f0, t); F.frequency.exponentialRampToValueAtTime(f1, t + dur); G.gain.setValueAtTime(.0001, t); G.gain.exponentialRampToValueAtTime(v, t + dur * .25); G.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(F).connect(G); if (P) { P.pan.value = pan; G.connect(P).connect(N.master); } else G.connect(N.master); s.start(t, Math.random()); s.stop(t + dur + .05); }
+/** muffle everything, as if heard through a helmet after a fall */
+export function muffle(on) { if (A && N.mf) N.mf.frequency.setTargetAtTime(on ? 520 : 20000, A.currentTime, on ? .08 : .4); }
+export const scrape = () => burst(3400, 900, 1.6, .5, 'bandpass');
 export const whoosh = (pan, v) => burst(1300, 260, .42, v, 'bandpass', pan), thud = () => burst(900, 60, .8, 1.6, 'lowpass');
 export function ping(f = 880) { if (!A) return; const t = A.currentTime, o = A.createOscillator(), G = A.createGain(); o.type = 'sine'; o.frequency.value = f; G.gain.setValueAtTime(.16, t); G.gain.exponentialRampToValueAtTime(.0001, t + .25); o.connect(G).connect(N.master); o.start(); o.stop(t + .3); }

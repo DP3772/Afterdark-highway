@@ -11,7 +11,7 @@ const buy = c => { if (S.coins < c) { ui.toast(`You need ${num(c - S.coins)} mor
 // Numbers are real-world style: top speed, 0 to 100 km/h, a handling rating, and stopping distance from 100 km/h.
 const STATS = [['Top speed', 'top', 420, v => num(v) + ' km/h'], ['Acceleration', 'acc', 21, v => (27.8 / (v * .82)).toFixed(1) + ' s'], ['Handling', 'grip', 13, v => (v / 1.3).toFixed(1)], ['Braking', 'brake', 24, v => Math.round(386 / v) + ' m']];
 const bars = (a, b, only) => STATS.filter(x => !only || b[x[1]] > a[x[1]]).map(([n, k, m, f]) => { const lo = Math.min(a[k], b ? b[k] : a[k]), d = b ? b[k] - a[k] : 0, w = x => Math.max(0, Math.min(100, x / m * 100));
-  return `<div class="st"><span>${n}</span><i><b style="width:${w(lo)}%"></b>${Math.abs(d) > 1e-6 ? `<em class="${d > 0 ? 'up' : 'dn'}" style="left:${w(lo)}%;width:${w(Math.abs(d))}%"></em>` : ''}</i><u class="${d > 1e-6 ? 'up' : d < -1e-6 ? 'dn' : ''}">${f(b ? b[k] : a[k])}</u></div>`; }).join('');
+  return `<div class="st"><span>${n}</span><i><b style="width:${w(lo)}%"></b>${Math.abs(d) > 1e-6 ? `<em class="${d > 0 ? 'gain' : 'loss'}" style="left:${w(lo)}%;width:${w(Math.abs(d))}%"></em>` : ''}</i><u class="${d > 1e-6 ? 'gain' : d < -1e-6 ? 'loss' : ''}">${f(b ? b[k] : a[k])}</u></div>`; }).join('');
 const fxText = fx => { const e = Object.entries(fx || {}).filter(([k]) => k in { top: 1, acc: 1, grip: 1, brake: 1 }); return e.length ? e.map(([k, v]) => k === 'top' ? `${v > 0 ? '+' : '−'}${Math.abs(v)} km/h` : `${v > 0 ? 'More' : 'Less'} ${{ acc: 'acceleration', grip: 'handling', brake: 'braking' }[k]}`).join(', ') : 'Looks only'; };
 const endPv = () => { if (pv) { pv = null; g.setBike(); } };
 function sheet() {

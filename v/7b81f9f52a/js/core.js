@@ -84,7 +84,7 @@ export function uber(o = {}) {
         if(vM.w>6.5){ vec3 Vw=normalize(vWP-cameraPosition), Nw=normalize((vec4(normal,0.)*viewMatrix).xyz), Rw=reflect(Vw,Nw); Rw=normalize(vec3(Rw.x*.55,Rw.y+.29,Rw.z)); bool night=uLampP.z>0.; vec3 mc=night?mix(vec3(.05,.045,.06),vec3(.006,.009,.018),smoothstep(0.,.5,Rw.y)):mix(vec3(.75,.42,.42),vec3(.14,.16,.38),smoothstep(0.,.6,Rw.y));
           float tw=(sign(Rw.x)*9.-vWP.x)/Rw.x; vec3 hw=vWP+Rw*tw; float td=Rw.y<0.?-vWP.y/Rw.y:1e5; if(td<tw){ vec3 h=vWP+Rw*td; float s=uBend.z-h.z; float ln=step(abs(abs(h.x)-7.15),.12)+step(abs(h.x-3.5*floor(h.x/3.5+.5)),.1)*step(abs(h.x),5.)*step(mod(s,20.),8.); vec3 rc=(night?vec3(.02):vec3(.13,.11,.11))+uLamp.rgb*lampAt(h,uBend.z)*.09; rc=mix(rc,rc*5.+vec3(.03),min(ln,1.)); mc=mix(mc,rc,exp(-td*.012)); }
           else { float s=uBend.z-hw.z; vec3 wc=mc; if(night){ wc=hw.y<1.?vec3(.05,.035,.03):vec3(.012); wc+=step(3.,hw.y)*step(.68,th(floor(vec2(s*.35,hw.y*.32))))*vec3(1.,.75,.45)*.35*step(.3,fract(hw.y*.32)); wc+=vec3(1.,.55,.2)*3.*step(abs(hw.y-9.2),.35)*step(mod(s,40.),1.6); wc+=vec3(1.,.5,.1)*step(abs(hw.y-.72),.09)*step(mod(s,5.),.4); } else if(hw.y<7.&&vWP.x+Rw.x*tw<0.) wc=vec3(.22,.15,.09)*(.7+.6*tn(vec2(s,hw.y)*.6)); mc=mix(mc,wc,exp(-tw*.012)); }
-          diffuseColor.rgb=vec3(0.); totalEmissiveRadiance+=mc; }
+          diffuseColor.rgb=vec3(0.); float Fr=.05+.95*pow(1.-max(dot(-Vw,Nw),0.),5.); totalEmissiveRadiance+=vM.w>7.5?mc*(.07+.88*Fr)+vec3(.004,.005,.007):mc; } // 8: car glass, mostly dark from the front, mirror-like at a glance
         vec3 hv=normalize(upV+normalize(vViewPosition));
         totalEmissiveRadiance+=vC*vM.x*step(vM.w,2.5)
           +vO*uLamp.rgb*L*(diffuseColor.rgb*(.18+.82*max(dot(normal,upV),0.))*.55
@@ -98,7 +98,8 @@ export function uber(o = {}) {
         clearcoatSpecularIndirect*=mix(vO,1.,.2);
         #endif`);
   };
-  m.customProgramCacheKey = () => 'uber' + (o.coat ? 'c' : '');
+  if (o.mark) { const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=.5;'); }; } // marks traffic for the blur pass
+  m.customProgramCacheKey = () => 'uber' + (o.coat ? 'c' : '') + (o.mark ? 'm' : '');
   return m;
 }
 

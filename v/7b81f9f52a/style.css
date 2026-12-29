@@ -90,7 +90,7 @@ html[data-rot="270"]{--l:env(safe-area-inset-bottom,0px);--r:env(safe-area-inset
 #top{flex-wrap:wrap;gap:6px 12px}#top h1{flex:none;width:min-content;max-width:none}.wal{margin-left:auto}.tb{flex-wrap:nowrap}
 .land #top h1{font-size:clamp(22px,calc(var(--cw,100vw) * .032),34px)}
 
-.st{grid-template-columns:96px 1fr 70px}.st em.up{background:#38d17f}.st em.dn{background:#ff5a4f}.st u.up{color:#58e08f}.st u.dn{color:#ff7a70}
+.st{grid-template-columns:96px 1fr 70px}.st em.gain{background:#38d17f}.st em.loss{background:#ff5a4f}.st u.gain{color:#58e08f}.st u.loss{color:#ff7a70}
 .opts .pv{box-shadow:inset 0 0 0 2px var(--coin)}.opts .pv i{color:var(--coin)}
 .pvrow{display:flex;gap:8px;margin-top:10px}.pvrow button{flex:1;height:48px;border-radius:14px}.pvrow .alt{background:rgba(255,255,255,.1)}.pvrow .act{margin-top:0}
 #panel .note{margin-top:8px}
@@ -106,6 +106,12 @@ html.clean #b-wheel{opacity:.8}
 
 
 .lvh{font-size:15px;font-weight:700;color:var(--mut);margin:12px 0 6px;letter-spacing:.02em}.lvh:first-child{margin-top:0}.lvh span{font-weight:500;margin-left:6px;color:#7d8784}
+
+
+#crack{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;opacity:0;z-index:3;fill:none;stroke:rgba(235,242,250,.85);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.9))}
+body[data-mode=crash] #crack{animation:crk 1.3s ease-out forwards}
+@keyframes crk{0%{opacity:0}10%{opacity:.75}45%{opacity:.6}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){body[data-mode=crash] #crack{animation:none;opacity:0}}
 
 /* opened from the Home Screen: already full screen, so the button goes away, and the page takes the whole height */
 html.app,html.app.rot{height:100vh}

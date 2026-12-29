@@ -13,12 +13,14 @@ export class Pipeline {
       float lin(float z){ return nf.x*nf.y/(nf.y-z*(nf.y-nf.x)); }
       float hh(float n){ return fract(sin(n)*43758.5453); }
       void main(){ float D=lin(texture2D(d,v).r); vec2 q=v-vp; float r=length(q*vec2(ar,1.)); vec2 k=q*min(dz/(D+dz),.34)+q*zb*smoothstep(.12,.75,r);
-        float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 c=vec3(0.); float w=0.;
-        for(int i=0;i<14;i++){ float a=(float(i)+j)/14.-.5; vec3 s=min(texture2D(t,v-k*a).rgb,vec3(24.)); c+=s; w+=1.; }
+        // traffic is marked in alpha: cars move with the rider, so they get a little blur and the road doesn't smear through them
+        vec4 C0=texture2D(t,v); float cc=step(C0.a,.75); k*=mix(1.,.12,cc);
+        float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 c=min(C0.rgb,vec3(24.)); float w=1.;
+        for(int i=0;i<14;i++){ float a=(float(i)+j)/14.-.5; vec4 S=texture2D(t,v-k*a); float ww=1.-.92*abs(step(S.a,.75)-cc); c+=min(S.rgb,vec3(24.))*ww; w+=ww; }
         c/=w;
         if(sk>0.){ float an=atan(q.y,q.x*ar)*28.6479, id=floor(an), fa=fract(an), h=hh(id*1.37+floor(time*.7+hh(id)*3.)*7.1);
           float lane=step(.86,h), thin=1.-smoothstep(.04,.22,abs(fa-.5)), seg=fract(r*1.8-time*(2.4+h*3.)+h*9.), dash=smoothstep(0.,.08,seg)*smoothstep(.55,.25,seg);
-          float lum=dot(c,vec3(.2126,.7152,.0722)); c+=mix(vec3(.9,.95,1.),c/(lum+.001)*.9,.35)*lane*thin*dash*smoothstep(.2,.8,r)*sk*(.25+.35*h); }
+          float lum=dot(c,vec3(.2126,.7152,.0722)); c+=mix(vec3(.9,.95,1.),c/(lum+.001)*.9,.35)*lane*thin*dash*smoothstep(.2,.8,r)*sk*(.25+.35*h)*(1.-.85*cc); }
         gl_FragColor=vec4(c,1.); }`, { t: { value: null }, d: { value: null }, vp: { value: new T.Vector2(.5, .5) }, nf: { value: new T.Vector2(.1, 1600) }, dz: { value: 0 }, zb: { value: 0 }, sk: { value: 0 }, time: { value: 0 }, ar: { value: 1 } });
     this.down = m(`varying vec2 v; uniform sampler2D t; uniform vec2 px; uniform float first;
       vec3 g(vec2 o){ vec3 c=min(texture2D(t,v+o*px).rgb,vec3(18.)); if(first>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.55,1.6,l); } return c; }
