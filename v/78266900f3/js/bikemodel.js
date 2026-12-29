@@ -1,7 +1,9 @@
 // The motorcycles, modelled part by part. Forward is -z, up is y, units are metres. Designs are original.
 import * as T from 'three';
 import { Geo, uber } from './core.js';
-import { BIKES } from './bikes.js';
+import { BIKES, PARTS } from './bikes.js';
+/** where each cylinder sits across the engine */
+const CYL = n => n === 1 ? [0] : n === 2 ? [-.055, .055] : n === 3 ? [-.074, 0, .074] : [-.096, -.032, .032, .096];
 const M = {
   paint: { r: .36, m: .5, p: 1 }, blk: { c: 0x0b0c0e, r: .55 }, sat: { c: 0x141619, r: .42, m: .3 }, rub: { c: 0x0a0a0b, r: .86 }, gro: { c: 0x020202, r: .95 }, frame: { c: 0x121417, r: .34, m: .5 },
   alu: { c: 0x92979d, r: .34, m: 1 }, cast: { c: 0x6d7278, r: .48, m: .92 }, dark: { c: 0x2b2e32, r: .5, m: .8 }, chr: { c: 0xe4e8ec, r: .06, m: 1 }, gold: { c: 0x9c7a45, r: .3, m: 1 }, ti: { c: 0x9a8f92, r: .22, m: 1 }, blue: { c: 0x5b6fa8, r: .25, m: 1 }, brz: { c: 0x8a5f3c, r: .3, m: 1 },
@@ -74,10 +76,10 @@ function engine(G, o) {
   const L = o.lean ?? .34, U = xf(0, .465, -.085, -L).multiply(new T.Matrix4().makeScale(1, 1.17, 1.06)), at = (x, y, z) => U.clone().multiply(new T.Matrix4().makeTranslation(x, y, z)), W = o.w ?? .27, H = fins ? .165 : .13;
   G.slab(W - .035, H, .118, .02, C, at(0, H / 2, 0)); if (fins) for (let i = 0; i < 9; i++) G.slab(W + .006, .0052, .166, .03, dark ? M.dark : M.alu, at(0, .022 + i * .0165, 0), .0012); else G.slab(W - .01, .02, .15, .025, V, at(0, .012, 0));
   G.slab(W + .004, .058, .176, .022, C, at(0, H + .03, 0), .006); if (fins) for (let i = 0; i < 3; i++) G.slab(W + .012, .0045, .186, .03, M.alu, at(0, H + .012 + i * .016, 0), .001); G.slab(W - .008, .046, .15, .026, V, at(0, H + .08, 0), .012);
-  for (const x of [-.1, -.034, .034, .1]) for (const z of [-.058, .058]) G.add(new T.CylinderGeometry(.0062, .0062, .009, 6), M.steel, at(x, H + .104, z)); for (const x of o.n === 2 ? [-.055, .055] : [-.096, -.032, .032, .096]) { G.add(new T.CylinderGeometry(.013, .014, .03, 14), M.blk, at(x, H + .112, 0)); G.add(new T.CylinderGeometry(.021, .023, .07, 18), M.blk, at(x, H + .026, .115).multiply(new T.Matrix4().makeRotationX(1.35))); G.add(new T.CylinderGeometry(.027, .024, .05, 18), dark ? M.dark : M.alu, at(x, H + .036, .165).multiply(new T.Matrix4().makeRotationX(1.35))); G.add(new T.CylinderGeometry(.026, .026, .012, 18), M.steel, at(x, H + .012, -.094).multiply(new T.Matrix4().makeRotationX(1.45))); }
+  for (const x of [-.1, -.034, .034, .1]) for (const z of [-.058, .058]) G.add(new T.CylinderGeometry(.0062, .0062, .009, 6), M.steel, at(x, H + .104, z)); for (const x of CYL(o.n)) { G.add(new T.CylinderGeometry(.013, .014, .03, 14), M.blk, at(x, H + .112, 0)); G.add(new T.CylinderGeometry(.021, .023, .07, 18), M.blk, at(x, H + .026, .115).multiply(new T.Matrix4().makeRotationX(1.35))); G.add(new T.CylinderGeometry(.027, .024, .05, 18), dark ? M.dark : M.alu, at(x, H + .036, .165).multiply(new T.Matrix4().makeRotationX(1.35))); G.add(new T.CylinderGeometry(.026, .026, .012, 18), M.steel, at(x, H + .012, -.094).multiply(new T.Matrix4().makeRotationX(1.45))); }
   return (x, y, z) => new T.Vector3(x, y + H, z).applyMatrix4(U); // for exhaust headers
 }
-function headers(G, n, port, s, col, r = .0185) { const X = n === 2 ? [-.055, .055] : [-.096, -.032, .032, .096]; for (const x of X) { const a = port(x, .012, -.096), b = port(x, .0, -.135); G.tube([[a.x, a.y, a.z], [b.x, b.y, b.z], [x * .98, .52, -.4], [x * .9, .36, -.41], [x * .62, .235, -.33], [x * .4 + col[0] * .3, .185, -.16], [x * .16 + col[0] * .8, .178, -.0], [col[0] + x * .06, col[1], col[2]]], r, s, 44, 12); } }
+function headers(G, n, port, s, col, r = .0185) { const X = CYL(n); for (const x of X) { const a = port(x, .012, -.096), b = port(x, .0, -.135); G.tube([[a.x, a.y, a.z], [b.x, b.y, b.z], [x * .98, .52, -.4], [x * .9, .36, -.41], [x * .62, .235, -.33], [x * .4 + col[0] * .3, .185, -.16], [x * .16 + col[0] * .8, .178, -.0], [col[0] + x * .06, col[1], col[2]]], r, s, 44, 12); } }
 function swingarm(G, s, o = {}) {
   G.plate([[.155, .425], [.23, .44], [.34, .425], [.52, .362], [.68, .345], [.755, .335], [.765, .3], [.74, .275], [.6, .28], [.42, .315], [.26, .35], [.17, .37]], .142, .036, s, { bevel: .009, bs: 3, holes: o.solid ? [] : [[[.27, .395], [.36, .382], [.45, .35], [.4, .342], [.29, .365]]] });
   G.slab(.25, .06, .07, .02, s, xf(0, .395, .3)); for (const f of [1, -1]) G.slab(.012, .034, .06, .004, M.alu, xf(f * .146, AY, RZ), .002).rod([f * .15, AY, RZ], [f * .164, AY, RZ], .0175, M.steel, .0165, 6).rod([f * .164, AY, RZ], [f * .17, AY, RZ], .009, M.steel, .008, 12).rod([f * .125, AY, .755], [f * .125, AY, .785], .004, M.steel); G.rod([-.15, AY, RZ], [.15, AY, RZ], .011, M.steel);
@@ -91,6 +93,8 @@ function muffler(G, a, b, r, s, o = {}) { // silencer from a to b, with straps, 
   const P = o.mega ? [[.022, 0], [.024, l * .1], [r * .62, l * .34], [r * .96, l * .72], [r, l * .8], [r, l * .87], [r * .6, l], [r * .5, l], [r * .5, l * .9]] : [[.024, 0], [r * .55, l * .03], [r * .9, l * .13], [r, l * .17], [r, l * .84]];
   G.lathe([[.0, .002], ...P, ...(o.mega ? [[0, l * .9]] : [[0, l * .84]])], s, 0, 36, o.mega ? 1 : 0, m); if (!o.mega) G.lathe([[r * 1.012, l * .82], [r * 1.02, l * .88], [r * .86, l * .985], [r * .62, l], [r * .55, l], [r * .55, l * .86], [0, l * .86]], o.cap || M.carb, 0, 36, 0, m).lathe([[r * .5, l * .87], [r * .56, l * .87], [r * .56, l * 1.02], [r * .5, l * 1.02]], M.steel, 0, 24, 0, m).lathe([[r * 1.0, l * .16], [r * 1.025, l * .16], [r * 1.025, l * .19], [r, l * .19]], M.steel, 0, 36, 0, m).lathe([[r, l * .6], [r * 1.03, l * .6], [r * 1.03, l * .64], [r, l * .64]], M.steel, 0, 36, 0, m); G.lathe([[0, l * .905], [r * .49, l * .905], [r * .49, l * .9], [0, l * .9]], M.gro, 0, 20, 0, m);
 }
+/** the Aether's drive motors at the swingarm pivot: one drum per motor, glow rings for the tuned ones */
+function motor(G, n, lvl) { for (let i = 0; i < n; i++) { const [x, z] = [[.09, .19], [-.09, .19], [.09, .02]][i], m = new T.Matrix4().makeTranslation(x, .4, z).multiply(new T.Matrix4().makeRotationZ(Math.PI / 2)); G.add(new T.CylinderGeometry(.085, .085, .045, 32), M.sat, m); G.add(new T.CylinderGeometry(.06, .06, .05, 24), M.dark, m); if (lvl) G.add(new T.CylinderGeometry(.088, .088, .008, 32), M.glow, m.clone().multiply(new T.Matrix4().makeTranslation(0, .012, 0))); for (let j = 0; j < 8; j++) { const a = j / 8 * 6.283; G.add(new T.CylinderGeometry(.006, .006, .05, 6), M.steel, m.clone().multiply(new T.Matrix4().makeTranslation(Math.cos(a) * .072, 0, Math.sin(a) * .072))); } } }
 const clampBar = (G, x, y, z, s) => G.slab(.04, .03, .04, .008, s, xf(x, y, z, -.3)).bolts([], 0, 0, s);
 
 export function buildBike(id, cfg) {
@@ -99,7 +103,9 @@ export function buildBike(id, cfg) {
   const top = naked ? .72 : cafe ? .725 : .70, [tz, ty] = fk(top); forks(s, id, top);
   // ----- engine, frame, running gear -----
   let port;
-  if (!ev) port = engine(b, { fins: !kuro, dark: !cafe, lean: cafe ? .2 : .36, n: kuro ? 4 : 2, w: kuro ? .31 : .25 });
+  const nc = PARTS.engine.n[cfg.engine || 0] || (kuro ? 4 : 2);
+  if (!ev) port = engine(b, { fins: !kuro, dark: !cafe, lean: cafe ? .2 : .36, n: nc, w: [0, .2, .25, .29, .31][nc] });
+  else motor(b, PARTS.engine.motors[cfg.engine || 0], cfg.engine || 0);
   swingarm(b, cafe ? M.frame : kuro ? M.alu : M.sat, { solid: ev }); rearsets(b, cafe ? M.alu : M.sat);
   if (cafe) {
     for (const f of [1, -1]) {
@@ -131,8 +137,8 @@ export function buildBike(id, cfg) {
   if (!ev) {
     const x = cfg.exhaust, hs = cafe ? M.chr : M.ti;
     if (cafe) { for (const f of [1, -1]) { const p = port(f * .055, .012, -.096), q = port(f * .06, .0, -.15), hi = x === 2; b.tube([[p.x, p.y, p.z], [q.x, q.y, q.z], [f * .1, .5, -.385], [f * .125, .34, -.34], [f * .135, .235, -.2], [f * .14, .21, .0], [f * .145, .212, .14]], .0215, M.chr, 48, 14).tube([[p.x, p.y, p.z + .01], [q.x, q.y, q.z]], .0245, M.brz, 6, 14); if (hi) b.tube([[f * .145, .212, .14], [f * .16, .24, .24], [f * .185, .36, .36], [f * .19, .43, .42]], .022, M.chr, 16, 12); hi ? muffler(b, [f * .19, .43, .42], [f * .2, .6, .86], .046, M.chr, { mega: 1 }) : muffler(b, [f * .145, .212, .13], [f * .17, .29, x === 1 ? .62 : .82], x === 1 ? .046 : .05, x === 1 ? M.sat : M.chr, x === 1 ? { cap: M.alu } : { mega: 1 }); b.box(.012, .06, .02, f * .16, .315, .4, M.steel); } }
-    else if (x === 2) { headers(b, kuro ? 4 : 2, port, M.ti, [.05, .2, .1]); for (const f of [1, -1]) { b.tube([[.05, .2, .1], [f * .06, .24, .22], [f * .1, .5, .34], [f * .1, .74, .5]], .023, M.blue, 28, 12); muffler(b, [f * .1, .74, .5], [f * .095, .885, .9], .044, M.ti, { oval: .8 }); } }
-    else { headers(b, kuro ? 4 : 2, port, x ? M.blue : M.ti, [.08, .2, .1]); b.slab(.12, .075, .16, .03, M.sat, xf(.05, .2, .16), .02); b.tube([[.09, .205, .2], [.14, .24, .27], [.185, .32, .36], [.2, .375, .43]], .026, M.ti, 20, 14); muffler(b, [.2, .375, .43], kuro ? [.215, .62, .8] : [.21, .52, .78], x ? .05 : .057, x ? M.carb : kuro ? M.ti : M.sat, { oval: kuro ? .82 : 1, cap: x ? M.ti : M.carb }); b.plate([[.36, .37], [.4, .42], [.52, .5], [.55, .47], [.45, .39]], .252, .004, M.carb, { side: 1, bevel: .001 }); }
+    else if (x === 2) { headers(b, nc, port, M.ti, [.05, .2, .1]); for (const f of [1, -1]) { b.tube([[.05, .2, .1], [f * .06, .24, .22], [f * .1, .5, .34], [f * .1, .74, .5]], .023, M.blue, 28, 12); muffler(b, [f * .1, .74, .5], [f * .095, .885, .9], .044, M.ti, { oval: .8 }); } }
+    else { headers(b, nc, port, x ? M.blue : M.ti, [.08, .2, .1]); b.slab(.12, .075, .16, .03, M.sat, xf(.05, .2, .16), .02); b.tube([[.09, .205, .2], [.14, .24, .27], [.185, .32, .36], [.2, .375, .43]], .026, M.ti, 20, 14); muffler(b, [.2, .375, .43], kuro ? [.215, .62, .8] : [.21, .52, .78], x ? .05 : .057, x ? M.carb : kuro ? M.ti : M.sat, { oval: kuro ? .82 : 1, cap: x ? M.ti : M.carb }); b.plate([[.36, .37], [.4, .42], [.52, .5], [.55, .47], [.45, .39]], .252, .004, M.carb, { side: 1, bevel: .001 }); }
   }
   // ----- tank -----
   const sc = new T.Matrix4().makeScale(cafe ? 1 : .92, 1, 1);

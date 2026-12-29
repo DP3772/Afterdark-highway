@@ -9,10 +9,12 @@ export function startAudio() {
   N.osc = [['sawtooth', .5, .5], ['sawtooth', 1, .32], ['square', .25, .26], ['triangle', 2.01, .2]].map(([t, m, v]) => { const o = A.createOscillator(); o.type = t; o.connect(g(v)).connect(N.lp); const G = g(v); o.disconnect(); o.connect(G).connect(N.lp); o.start(); return { o, m, G, v }; });
   N.wind = noise('bandpass', 500, .5, 0); N.rain = noise('highpass', 3800, .3, 0); N.buf = b;
 }
-export function sound({ on, rpm, thr, kmh, ev, rain, boost, tunnel }) {
+// engine swaps: pitch and brightness for each Engine option (petrol, then electric)
+const PITCH = [1, .66, .9, 1.12, 1.36], BRIGHT = [1, .8, .95, 1.1, 1.3], EVP = [1, .82, .95, 1.12, 1.25];
+export function sound({ on, rpm, thr, kmh, ev, rain, boost, tunnel, eng = 0 }) { eng = Math.min(4, Math.max(0, eng | 0));
   if (!A) return; const t = A.currentTime, k = .06; N.master.gain.setTargetAtTime(on ? .5 : 0, t, .12);
-  const f = ev ? 180 + kmh * 5.2 : 62 + rpm * 235; N.osc.forEach((q, i) => { q.o.frequency.setTargetAtTime(f * q.m * (ev && i === 3 ? 1.5 : 1), t, k); q.G.gain.setTargetAtTime(ev ? [0, .05, 0, .34][i] : q.v, t, k); });
-  N.lp.frequency.setTargetAtTime(ev ? 5200 : 320 + rpm * 1900 * (.35 + thr * .65) + boost * 1500, t, k); N.eng.gain.setTargetAtTime((ev ? .1 : .19) * (.45 + thr * .55), t, k);
+  const f = (ev ? 180 + kmh * 5.2 : 62 + rpm * 235) * (ev ? EVP : PITCH)[eng]; N.osc.forEach((q, i) => { q.o.frequency.setTargetAtTime(f * q.m * (ev && i === 3 ? 1.5 : 1), t, k); q.G.gain.setTargetAtTime(ev ? [0, .05, 0, .34][i] : q.v, t, k); });
+  N.lp.frequency.setTargetAtTime(ev ? 5200 : (320 + rpm * 1900 * (.35 + thr * .65)) * BRIGHT[eng] + boost * 1500, t, k); N.eng.gain.setTargetAtTime((ev ? .1 : .19) * (.45 + thr * .55), t, k);
   N.wind.F.frequency.setTargetAtTime(260 + kmh * 5, t, .1); N.wind.G.gain.setTargetAtTime(Math.min(.5, (kmh / 330) ** 1.7) * .75 + boost * .12, t, .1); N.rain.G.gain.setTargetAtTime(rain * .035, t, .3);
 }
 function burst(f0, f1, dur, v, type = 'bandpass', pan = 0) { if (!A) return; const t = A.currentTime, s = A.createBufferSource(), F = A.createBiquadFilter(), G = A.createGain(), P = A.createStereoPanner?.(); s.buffer = N.buf; F.type = type; F.Q.value = 1; F.frequency.setValueAtTime(f0, t); F.frequency.exponentialRampToValueAtTime(f1, t + dur); G.gain.setValueAtTime(.0001, t); G.gain.exponentialRampToValueAtTime(v, t + dur * .25); G.gain.exponentialRampToValueAtTime(.0001, t + dur); s.connect(F).connect(G); if (P) { P.pan.value = pan; G.connect(P).connect(N.master); } else G.connect(N.master); s.start(t, Math.random()); s.stop(t + dur + .05); }

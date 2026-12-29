@@ -1,5 +1,5 @@
 import { S, save, level, needXP, TREE, stats, cfgOf } from './save.js';
-import { BIKES, PARTS, PAINTS, GLOWS } from './bikes.js';
+import { BIKES, PARTS, PAINTS, GLOWS, partName } from './bikes.js';
 import { LIST } from './maps.js';
 import { startTilt, level as levelTilt, tilt } from './tilt.js';
 import { toggleFull, isFull } from './screen.js';
@@ -21,7 +21,7 @@ function sheet() {
     h = `<div class="pick"><button data-step="-1" aria-label="Previous bike">‹</button><div><h2>${B.name}</h2><p>${B.kind}. ${B.blurb}</p></div><button data-step="1" aria-label="Next bike">›</button></div>${bars(stats(id))}` + (own ? '' : `<button class="act" data-buybike="${id}" ${L < B.level ? 'disabled' : ''}>${L < B.level ? `Unlocks at level ${B.level}` : `Buy for ${num(B.price)}`}</button>`); }
   if (tab === 'parts') { const o = cur(), st = stats(), pvSt = pv && PARTS[pv.part] ? stats(S.cur, { [pv.part]: pv.i }) : null;
     h = `<div class="chips">${[...Object.keys(PARTS), 'paint', 'glow'].map(k => `<button data-part="${k}" aria-pressed="${k === part}">${PARTS[k]?.name || (k === 'paint' ? 'Paint' : 'Dash light')}</button>`).join('')}</div>`;
-    if (PARTS[part]) { const na = S.cur === 'aether' && part === 'exhaust'; h += na ? '<p class="note">The Aether is electric, so there is no exhaust to swap.</p>' : `${bars(st, pvSt)}<div class="opts">${PARTS[part].opt.map(([n, l, c, fx], i) => { const on = (o.parts[part] || 0) === i, own = !c || o.own[part + i], p = pv?.part === part && pv.i === i; return `<button data-opt="${i}" class="${on ? 'on' : ''} ${p ? 'pv' : ''}" ${L < l ? 'disabled' : ''}><b>${n}</b><span>${fxText(fx)}</span><i>${on ? 'Fitted' : L < l ? 'Level ' + l : p ? 'Previewing' : own ? 'Fit' : num(c)}</i></button>`; }).join('')}</div>`;
+    if (PARTS[part]) { const na = S.cur === 'aether' && part === 'exhaust'; h += na ? '<p class="note">The Aether is electric, so there is no exhaust to swap.</p>' : `${bars(st, pvSt)}<div class="opts">${PARTS[part].opt.map(([, l, c, fx], i) => { const n = partName(part, i, S.cur), say = (S.cur === 'aether' ? PARTS[part].evsay : PARTS[part].say)?.[i], on = (o.parts[part] || 0) === i, own = !c || o.own[part + i], p = pv?.part === part && pv.i === i; return `<button data-opt="${i}" class="${on ? 'on' : ''} ${p ? 'pv' : ''}" ${L < l ? 'disabled' : ''}><b>${n}</b><span>${say && !fx ? say : (say ? say + ' · ' : '') + fxText(fx)}</span><i>${on ? 'Fitted' : L < l ? 'Level ' + l : p ? 'Previewing' : own ? 'Fit' : num(c)}</i></button>`; }).join('')}</div>`;
       h += pvSt ? `<div class="pvrow"><button class="alt" data-seat>Rider's view</button><button class="act" data-buypv>Buy for ${num(PARTS[pv.part].opt[pv.i][2])}</button></div><p class="note">This is a preview. Nothing is fitted or paid until you buy.</p>` : `<div class="pvrow"><button class="alt" data-seat>Rider's view</button></div><p class="note">Tap a part you don't own to preview it on your bike first.</p>`; }
     else { const A = part === 'paint' ? PAINTS : GLOWS; h += `<p class="note">${part === 'paint' ? 'Paint' : 'Dash light'} is free and looks only, so it changes straight away.</p><div class="sw">${A.map(([c, n, l = 1], i) => `<button data-col="${i}" class="${(o[part] || 0) === i ? 'on' : ''}" ${L < l ? 'disabled' : ''}><i style="background:${hex(c ?? BIKES[S.cur].paint)}"></i><span>${L < l ? 'Level ' + l : n}</span></button>`).join('')}</div><div class="pvrow"><button class="alt" data-seat>Rider's view</button></div>`; } }
   if (tab === 'tune') { const o = cur(), X = c => 12.5 + c * 25, Y = r => 16.7 + r * 33.3; const ok = k => (TREE[k].need || []).every(n => o.up[n]);
@@ -40,7 +40,7 @@ function click(e) {
   else if (d.opt) { const i = +d.opt, c = PARTS[part].opt[i][2];
     if (c && !o.own[part + i]) { if (pv?.part === part && pv.i === i) endPv(); else { pv = { part, i }; g.preview({ id: S.cur, ...cfgOf(S.cur, { [part]: i }) }); } }
     else { pv = null; o.parts[part] = i; save(); g.setBike(); } }
-  else if ('buypv' in d) { if (!pv) return; const c = PARTS[pv.part].opt[pv.i][2]; if (!buy(c)) return; o.own[pv.part + pv.i] = 1; o.parts[pv.part] = pv.i; ui.toast(`${PARTS[pv.part].opt[pv.i][0]} fitted`); pv = null; save(); g.setBike(); seat(false); }
+  else if ('buypv' in d) { if (!pv) return; const c = PARTS[pv.part].opt[pv.i][2]; if (!buy(c)) return; o.own[pv.part + pv.i] = 1; o.parts[pv.part] = pv.i; ui.toast(`${partName(pv.part, pv.i, S.cur)} fitted`); pv = null; save(); g.setBike(); seat(false); }
   else if ('seat' in d) { seat(true); return; }
   else if (d.col) { o[part] = +d.col; save(); g.setBike(); }
   else if (d.node) node = d.node;
@@ -48,7 +48,7 @@ function click(e) {
   else if (d.map) { const m = LIST.find(x => x.id === d.map); if (!m || level() < m.level && !S.maps[d.map]) return; if (!S.maps[d.map]) { if (m.price && !buy(m.price)) return; S.maps[d.map] = 1; } if (S.map !== d.map) { S.map = d.map; g.setMap(d.map); } save(); }
   sheet();
 }
-function seat(on) { g.seat(on); document.body.classList.toggle('seat', on); $('seatbar').hidden = !on; if (on) { const p = pv && PARTS[pv.part]?.opt[pv.i]; $('seatmsg').textContent = p ? `Previewing ${p[0]}` : 'From the seat'; $('seatbuy').hidden = !p; if (p) $('seatbuy').textContent = `Buy for ${num(p[2])}`; } else sheet(); }
+function seat(on) { g.seat(on); document.body.classList.toggle('seat', on); $('seatbar').hidden = !on; if (on) { const p = pv && PARTS[pv.part]?.opt[pv.i]; $('seatmsg').textContent = p ? `Previewing ${partName(pv.part, pv.i, S.cur)}` : 'From the seat'; $('seatbuy').hidden = !p; if (p) $('seatbuy').textContent = `Buy for ${num(p[2])}`; } else sheet(); }
 export const ui = {
   mode(m) { if (m !== 'menu' && document.body.classList.contains('seat')) { g.seat(false); document.body.classList.remove('seat'); $('seatbar').hidden = true; } document.body.dataset.mode = m; $('pausebox').hidden = $('overbox').hidden = $('setbox').hidden = true; if (m === 'menu') { g.setPaused(false); sheet(); } if (m === 'ride') { $('hint').textContent = `${S.tilt === 1 ? 'Tilt' : S.tilt === 2 ? 'Hold a side of the screen' : 'Drag'} to steer. The throttle is automatic. Pass close to cars for coins and boost.`; $('hint').hidden = !!S.xp; setTimeout(() => $('hint').hidden = true, 6000); } },
   refresh: () => { pv = null; sheet(); }, stick(v) { $('knob').style.transform = `translateX(${v * 38}px)`; },

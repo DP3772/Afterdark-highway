@@ -6,6 +6,11 @@ export const BIKES = {
   aether: { name: 'Aether E1', kind: 'Electric hyperbike', level: 10, price: 19500, top: 345, acc: 15.5, grip: 8.9, brake: 15, eye: [1.28, .28, -.13], dash: 'holo', gears: 1, paint: 0x24272d, blurb: 'Silent until the air is not.' },
 };
 export const PARTS = {
+  // whole engine swaps; the Aether takes electric motors with the same trade-offs (ev names). n: cylinders shown on the bike, 0 = the bike's own
+  engine: { name: 'Engine', opt: [['Stock', 1, 0], ['Thumper single', 2, 900, { acc: .9, top: -8, grip: .15 }], ['Long-stroke twin', 4, 2000, { acc: .6, top: 5 }], ['Inline triple', 6, 3800, { top: 12, acc: .5, grip: -.1 }], ['Screaming four', 9, 6500, { top: 22, acc: .3, grip: -.25, brake: -.4 }]],
+    ev: ['Stock motor', 'Torque motor', 'Cooled motor', 'Twin motors', 'Triple motors'], n: [0, 1, 2, 3, 4], motors: [1, 1, 1, 2, 3],
+    say: ['As it left the factory', 'Light and punchy, runs out up top', 'More pull everywhere', 'Fast and smooth, a little heavier', 'Fastest, heavy in bends and braking'],
+    evsay: ['As it left the factory', 'Hard launches, runs out up top', 'Holds power for longer', 'Fast and smooth, a little heavier', 'Fastest, heavy in bends and braking'] },
   screen: { name: 'Windscreen', opt: [['Stock', 1, 0], ['Fly screen', 2, 350, { top: 2 }], ['Tall clear', 4, 900, { top: 5, grip: -.05 }], ['Smoked race', 7, 2200, { top: 9 }]] },
   bars: { name: 'Handlebars', opt: [['Stock', 1, 0], ['Wide street', 2, 400, { grip: .25 }], ['Low clip-ons', 5, 1200, { top: 4, grip: .15 }], ['Carbon', 8, 2800, { grip: .5 }]] },
   mirrors: { name: 'Mirrors', opt: [['Stock', 1, 0], ['Round', 2, 250, null], ['Bar-end', 3, 500, { top: 1 }], ['Blade', 6, 1400, { top: 3 }]] },
@@ -60,6 +65,8 @@ function dial(x, cx, cy, R, v, max, step, o) {
 }
 function lcd(x, X, Y, w, h, r = 10) { const g = x.createLinearGradient(0, Y, 0, Y + h); g.addColorStop(0, '#0c1518'); g.addColorStop(1, '#060a0c'); x.beginPath(); x.roundRect(X, Y, w, h, r); x.fillStyle = g; x.fill(); x.strokeStyle = 'rgba(160,190,200,.18)'; x.lineWidth = 2; x.stroke(); }
 
+/** The name of a part option as this bike shows it (the Aether's engines are motors). */
+export const partName = (k, i, id) => (id === 'aether' && PARTS[k].ev ? PARTS[k].ev : PARTS[k].opt.map(o => o[0]))[i] ?? 'Stock';
 export function drawDash(b, s) { // s: {kmh, rpm 0..1, gear, nitro 0..1, km, clock, lean, brake, boost, steer, night, t}
   const { cv, tex, kind } = b.dash, x = cv.getContext('2d'), k = cv.width / 512, W = 512, H = cv.height / k, G = b.glow, sp = Math.round(s.kmh), t = s.t ?? performance.now() / 1000;
   const kmh = ease(cv, 'v', s.kmh), rpm = ease(cv, 'r', s.rpm, .45), blink = Math.sin(t * 9) > 0, shift = s.rpm > .9 && Math.sin(t * 28) > 0, lean = Math.round(Math.abs(s.lean ?? 0) * 57.3), back = s.night ? 1 : .55;
