@@ -47,7 +47,7 @@ function shell(G, C, n) {
       for (const f of [1, -1]) { const q = [[A[j][0], A[j][1], za], [A[j + 1][0], A[j + 1][1], za], [B[j + 1][0], B[j + 1][1], zb], [B[j][0], B[j][1], zb]].map(p => [p[0] * f, p[1], p[2]]); Q[k].push(f > 0 ? q : q.reverse()); }
     }
   }
-  const cap = (P, z, f) => { for (let j = 0; j < P.length - 1; j++) { const q = [[P[j][0], P[j][1], z], [P[j + 1][0], P[j + 1][1], z], [-P[j + 1][0], P[j + 1][1], z], [-P[j][0], P[j][1], z]]; Q.paint.push(f > 0 ? q.reverse() : q); } };
+  const cap = (P, z, f) => { for (let j = 0; j < P.length - 1; j++) { const q = [[P[j][0], P[j][1], z], [P[j + 1][0], P[j + 1][1], z], [-P[j + 1][0], P[j + 1][1], z], [-P[j][0], P[j][1], z]]; Q.paint.push(f > 0 ? q : q.reverse()); } }; // end caps face outwards too (they were inside out: the rear looked see-through)
   cap(S0[0].pts, zs[0], -1); cap(S0[n].pts, zs[n], 1);
   for (const [k, M] of [['paint', PAINT], ['glass', GLASS], ['trim', TRIM]]) {
     if (!Q[k].length) continue; const map = new Map(), pos = [], idx = [], id = p => { const key = p.map(x => x.toFixed(4)).join(); if (!map.has(key)) { map.set(key, pos.length / 3); pos.push(...p); } return map.get(key); };

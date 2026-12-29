@@ -51,12 +51,14 @@ let blob; function setBike() { if (bike) { root.remove(bike.g); bike.g.traverse(
 // ---------- state ----------
 const cars = [], G = { mode: 'menu', x: 1.75, v: 0, vx: 0, lean: 0, s: 40, dist: 0, steer: 0, brake: 0, boost: 0, nitro: 1, coins: 0, miss: 0, combo: 0, comboT: 0, life: 0, t: 0, cx: 0, cy: 0, head: 0, seg: 0, tc: 0, ty: 0, shake: 0, safe: 0, fade: 0, slow: 1, crashT: 0, gear: 1, rpm: .2, top: 0, orbit: 2.45, tilt: 0, el: .19, wh: 0, whT: 0, whDist: 0, seat: 0 };
 let st = stats(), dashT = 0, carId = 0;
+/** a paint from the map's list that no nearby car has, a little lighter or darker each time, so traffic doesn't look cloned */
+function paintFor(z) { const P = map.paint, near = new Set(cars.filter(c => Math.abs(c.z - z) < 150).map(c => c.p0)); let c = P[Math.floor(Math.random() * P.length)]; for (let i = 0; i < 6 && near.has(c); i++) c = P[Math.floor(Math.random() * P.length)]; paintFor.last = c; return col.set(c).multiplyScalar(.88 + Math.random() * .2).getHex(); }
 function spawn(z, lane = Math.floor(Math.random() * 4)) {
   const k = map.traffic[Math.floor(Math.random() * map.traffic.length)], t = TYPES[k]; if (cars.some(c => c.lane === lane && Math.abs(c.z - z) < c.t.hl + t.hl + 9)) return;
   // always leave a way through
   const same = new Set(cars.filter(c => Math.abs(c.z - z) < 20).map(c => c.lane)); if (same.size >= 3) return;
   if (cars.filter(c => c.k === k).length >= 5) return; const big = t.hl > 4, base = [27, 24, 21, 18][lane] * (big ? .82 : 1);
-  cars.push({ id: carId++, k, t, lane, x: LANES[lane], z, v: base * (.88 + Math.random() * .22), v0: base, c: k === 'taxi' ? [0xf2f2ee, 0x101114, 0xd8a017][carId % 3] : map.paint[Math.floor(Math.random() * map.paint.length)], seen: 0, lc: 0, r: 0 });
+  cars.push({ id: carId++, k, t, lane, x: LANES[lane], z, v: base * (.88 + Math.random() * .22), v0: base, c: k === 'taxi' ? [0xf2f2ee, 0x101114, 0xd8a017][carId % 3] : paintFor(z), p0: paintFor.last, seen: 0, lc: 0, r: 0 });
 }
 /** In the garage, traffic keeps out of the lane the bike stands in and the one the camera is in. */
 function garageLane() { const f = [0, 1, 2, 3].filter(l => Math.abs(LANES[l] - G.x) > 1.9 && Math.abs(LANES[l] - cam.position.x) > 2.3); return f[Math.floor(Math.random() * f.length)]; }
@@ -129,8 +131,15 @@ function draw(dt, now) {
   if (G.mode === 'crash' && G.v > 4) for (let k = 0; k < Math.min(6, G.v * .25); k++) { const i = spk.n++ % SPK, d = G.dir || 1; spk.p.set([G.x + d * (.3 + Math.random() * .25), .04, -.4 + Math.random() * 1.2], i * 3); spk.v.set([(Math.random() - .5) * 3 + d * 1.2, Math.random() * 2.6, G.v * (.25 + Math.random() * .35)], i * 3); spk.l[i] = 1; }
   for (let i = 0; i < SPK; i++) if (spk.l[i] > 0) { spk.l[i] -= D * 1.7; spk.v[i * 3 + 1] -= 9.8 * D; for (let k = 0; k < 3; k++) spk.p[i * 3 + k] += spk.v[i * 3 + k] * D; if (spk.p[i * 3 + 1] < 0) { spk.p[i * 3 + 1] = 0; spk.v[i * 3 + 1] *= -.35; } }
   spkG.attributes.position.needsUpdate = spkG.attributes.life.needsUpdate = true; sparks.visible = G.mode === 'crash' || G.mode === 'over';
-  const b = bike.g; b.position.set(G.x, 0, 0); const buzz = Math.sin(now * 61) * .0009 * G.rpm + (Math.random() - .5) * .0016 * Math.min(1, G.v / 60); b.position.y = buzz; const th = G.wh, RZ = .7; b.rotation.set(th, inMenu || seat ? 0 : -G.vx / Math.max(18, G.v) * .8, G.lean + fall, 'YXZ'); b.position.y += RZ * Math.sin(th); b.position.z = RZ * (1 - Math.cos(th)); if (inMenu) b.rotation.z = .1; if (seat) b.rotation.z = 0; bike.steer.rotation.set(0, 0, 0); bike.steer.rotation.y = inMenu ? .3 : -G.steer * .05; bike.spin.forEach(w => w.rotation.x -= G.v * D / .305); const cb = G.mode === 'crash' || G.mode === 'over' ? sm(G.mode === 'over' ? 1 : G.crashT / 1.5) : 0; bike.arms.visible = !inMenu && cb < .12; if (cb) b.rotation.y += G.spin || 0; if (bike.holo) bike.holo.mesh.visible = !third;
+  const b = bike.g; b.position.set(G.x, 0, 0); const buzz = Math.sin(now * 61) * .0009 * G.rpm + (Math.random() - .5) * .0016 * Math.min(1, G.v / 60); b.position.y = buzz;
+  // suspension: the nose dips under braking and squats under power, settling on a damped spring; a light kick at each road joint
+  if (G.mode === 'ride') { const acc = clamp((G.v - (G.pv ?? G.v)) / Math.max(dt, 1e-3), -40, 40), want = clamp(acc * .0035, -.05, .025) * (G.wh > .01 ? 0 : 1), j = Math.floor(G.dist / 14.5); G.pv = G.v;
+    if (j !== G.joint) { G.joint = j; G.spv = (G.spv || 0) + (Math.random() < .5 ? -1 : 1) * .05 * clamp(G.v / 60, 0, 1.3); }
+    G.spv = (G.spv || 0) + ((want - (G.sp || 0)) * 140 - (G.spv || 0) * 15) * Math.min(dt, .05); G.sp = clamp((G.sp || 0) + G.spv * Math.min(dt, .05), -.07, .05); } else { G.sp = 0; G.spv = 0; G.pv = G.v; }
+  const th = G.wh + G.sp, RZ = .7; b.rotation.set(th, inMenu || seat ? 0 : -G.vx / Math.max(18, G.v) * .8, G.lean + fall, 'YXZ'); b.position.y += RZ * Math.sin(th); b.position.z = RZ * (1 - Math.cos(th)); if (inMenu) b.rotation.z = .1; if (seat) b.rotation.z = 0; bike.steer.rotation.set(0, 0, 0); bike.steer.rotation.y = inMenu ? .3 : -G.steer * .05; bike.spin.forEach(w => w.rotation.x -= G.v * D / .305); const cb = G.mode === 'crash' || G.mode === 'over' ? sm(G.mode === 'over' ? 1 : G.crashT / 1.5) : 0; bike.arms.visible = !inMenu && cb < .12; if (cb) b.rotation.y += G.spin || 0; if (bike.holo) bike.holo.mesh.visible = !third;
   // traffic instances
+  // the four nearest cars behind, for the mirrors
+  { const back = cars.filter(c => c.z > 2 && c.z < 140).sort((a, b) => a.z - b.z); for (let i = 0; i < 4; i++) { const c = back[i]; U.uMirCar.value[i].set(c ? c.x : 0, c ? c.z : 0, c ? c.t.hw : 0, c ? c.t.hl : 0); if (c) U.uMirCarC.value[i].set(c.c); } }
   pools.forEach(p => p.m.count = 0); wheels.count = 0; const near = [];
   for (const c of cars) { const lod = Math.abs(c.z) < 80 ? 1 : 0, p = pools.find(p => p.k === c.k && p.lod === lod), i = p.m.count++; m4.compose(v3.set(c.x, Math.sin(now * 9 + c.id) * .006, c.z), q.setFromEuler(eu.set(0, c.r, 0)), one); p.m.setMatrixAt(i, m4); col.set(c.c).toArray(p.m.geometry.attributes.iC.array, i * 3); p.m.geometry.attributes.iL.array.set([c.brk || 0, c.sig || 0], i * 2); near.push(c);
     if (lod) for (const [x, y, z, r] of TYPES[c.k].wheels) { if (wheels.count >= 160) break; const a = (c.roll || 0) / r; wm.makeRotationX(x < 0 ? a : -a); if (x < 0) wm.premultiply(wr); wm.scale(ws.set(1, r, r)); wm.setPosition(x, y, z); wm.premultiply(m4); wheels.setMatrixAt(wheels.count++, wm); } }
