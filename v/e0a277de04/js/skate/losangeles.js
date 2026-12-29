@@ -1,0 +1,41 @@
+// Los Angeles: a street along the beach. Palms, a concrete path, sand and the ocean on one side, bright low shops and a schoolyard on the other.
+import { L, rng, tone } from './kit.js';
+import * as P from './parts.js';
+import { SW, RX, KINDS, AWN, floor, road, sidewalk, corners, row, curbside, yard } from './street.js';
+import { hills } from './barcelona.js';
+const { STEEL, IRON } = P.M, B = 10.8;
+export const LEN = 288, SEC = 48, START = [9.0, 79, 0];
+export const look = { name: 'Los Angeles', lat: 34, day: 235, head: 180, hour: 16.4, clouds: [.12, .30], bounce: [.50, .38, .26], fog: .0013, leaves: [[.42, .55, .20], [.48, .58, .24]], lanes: [-1.15, 3.25], traffic: ['coupe', 'suv', 'sedan', 'pickup', 'coupe', 'van'], paint: [0xf0efe9, 0xb7202a, 0x23262a, 0xe0a52a, 0x2c6f93, 0xc9ccd0, 0x55595e, 0x7fb0a8] };
+export const signs = P.makeSigns([['SUNDOWN DONUTS', '#f2789f', '#fff6e0', 'Arial Black,Arial'], ['Palm & Pier Tacos', '#f6e2b0', '#b5381f', 'Georgia'], ['LOW TIDE SURF', '#12607a', '#f7f3e4', 'Impact,Arial Black'], ['Marisol Juice', '#f8b133', '#5a2a12', 'Georgia'], ['BOARDWALK BIKES', '#1d2a3a', '#7fe0d0', 'Arial Black,Arial'], ['Dune Vintage', '#e8dcc6', '#38302a', 'Georgia'], ['SEAGULL MOTEL', '#d8412f', '#fff2cf', 'Impact,Arial Black'], ['Coastline Records', '#17181c', '#f2a03d', 'Georgia'], ['CONCRETE WAVE', '#0c0c0d', '#f4e04d', 'Impact,Arial Black'], ['Ocean Laundry', '#e6f1f4', '#1d5b86', 'Georgia'], ['SUNNY SIDE EGGS', '#ffd34d', '#8a2a16', 'Arial Black,Arial'], ['Blue Heron Books', '#24506e', '#f3ead2', 'Georgia']], ['Breeze Ave', 'Pacific Walk']);
+KINDS.beach = [(K, u, w, seed, i, n, r) => P.beachshop(K, u, w, seed * 3 + i, (n + i) % 12, r() < .6 ? AWN[(n + i) % 5] : 0), 9.2, { k: L.plain, c: 0xefe4cc, r: .95 }];
+const CON = { k: L.walk, c: 0xf2ece0, r: .92 }, SAND = { k: L.brown, c: 0xfff0cf, r: 1, s: 1.7 }, GRASS = { k: L.soil, c: 0xd8f0a8, r: 1 }, LED = { k: L.walk, c: 0xf6f1e6, r: .8 };
+/** the beach side of block b: lawn with palms, then a skate plaza, the path and the sand */
+function beach(K, b) {
+  const z0 = b * 96 + .16, z1 = b * 96 + 83.84, X = 25; K.home(); const lawns = b === 1 ? [[13.4, 17.8, z0 + 8, z0 + 34], [13.4, 17.8, z0 + 50, z1 - 8]] : [[13.4, 17.0, z0 + 10, z0 + 26], [13.4, 17.0, z0 + 58, z1 - 10]]; floor(K, B, X, z0, z1, SW, lawns, CON, 6);
+  for (const [x0, x1, a, c] of lawns) { K.flat(x0 + .2, x1 - .2, a + .2, c - .2, SW + .30, GRASS); for (const [p, q, u, v] of [[x0, x0 + .2, a, c], [x1 - .2, x1, a, c], [x0 + .2, x1 - .2, a, a + .2], [x0 + .2, x1 - .2, c - .2, c]]) K.block(p, q, SW, SW + .40, u, v, LED, .012); K.boxes.push({ x0, x1, y0: -1, y1: SW + .40, z0: a, z1: c, lawn: 1 }); K.rails.push({ a: [x0, SW + .4, a], b: [x0, SW + .4, c], ledge: 1, out: [-1, 0] }, { a: [x1, SW + .4, a], b: [x1, SW + .4, c], ledge: 1, out: [1, 0] }); const r = rng(b * 9 + a | 0); for (let z = a + 3; z < c - 1; z += 6.5) P.palm(K, (x0 + x1) / 2 + (r() - .5) * 2, SW + .25, z, 9 + r() * 6, z * 5 | 0); }
+  // the low wall between the path and the sand
+  for (const [a, c] of [[z0 + 3, z0 + 36], [z0 + 42, z1 - 3]]) { K.block(X, X + .45, SW - .1, SW + .48, a, c, LED, .014); K.home(); K.solid(X, X + .45, 0, SW + .48, a, c, { grind: 1 }); }
+  // sand
+  K.quad([X, SW - .02, z1 + 6.2], [46, SW + .1, z1 + 6.2], [46, SW + .1, z0 - 6.2], [X, SW - .02, z0 - 6.2], SAND); K.boxes.push({ x0: X + .1, x1: 60, y0: -1, y1: SW - .01, z0: z0 - 6, z1: z1 + 6, lawn: 1 });
+  K.at('W', 0, SW, 0); if (b !== 1) { const m = z0 + 41; // banks and boxes in the middle of the path
+    for (const [p, q, u, v] of [[m - 8, m - 5.4, 0, .62], [m - 1.4, m + 1.2, .62, 0]]) { K.quad([p, u, -16.2], [q, v, -16.2], [q, v, -20.4], [p, u, -20.4], CON); K.slope(16.2, 20.4, p, q, SW + u, SW + v, 'z'); } K.flat(m - 5.4, m - 1.4, -20.4, -16.2, .62, CON); K.solid(m - 5.4, m - 1.4, -1, .62, -20.4, -16.2, { step: 1 }); for (const z of [-16.2, -20.4]) { const q = [[m - 8, 0, z], [m + 1.2, 0, z], [m - 1.4, .62, z], [m - 5.4, .62, z]]; if (z < -18) q.reverse(); K.quad(...q, { ...CON, c: 0xd8b79a }); } P.ledge(K, m - 6.4, m - .4, -20.4, -19.7, 1.0, LED); P.bar(K, [m + 4, .40, -18.6], [m + 11, .40, -18.6]); P.ledge(K, m - 13, m - 4, -14.2, -13.2, .40, LED); P.ledge(K, m + 3, m + 13, -14.2, -13.2, .40, LED); P.table(K, m - 14, -21.6, 2.2); P.table(K, m + 17, -21.6, 2.2); }
+  else { for (const z of [z0 + 40, z0 + 44]) P.table(K, z, -15.6, 2.2); P.bar(K, [z0 + 14, .36, -20.4], [z0 + 21, .36, -20.4]); P.ledge(K, z0 + 26, z0 + 36, -21.0, -20.0, .42, LED); P.ledge(K, z0 + 56, z0 + 66, -21.0, -20.0, .55, LED); }
+  for (const z of [z0 + 6, z0 + 30, z0 + 54, z1 - 5]) P.lamp(K, z, -23.6, 5, { c: 0x56666a }); for (const z of [z0 + 16, z1 - 16]) P.slatBench(K, z, -12.0, 2.2, { c: 0x5f8f96 }); P.bin(K, z0 + 48, -23.8); K.home();
+  { const z = z0 + 24 + b * 9, x = 38, W = { k: L.wood, c: 0x8fc3c9, r: .8 }, I = { k: L.wood, c: 0xe9e2d2, r: .9 }; for (const p of [-1.3, 1.3]) for (const q of [-1.3, 1.3]) K.rod([x + p, 0, z + q], [x + p * .8, 2.1, z + q * .8], .08, I, 5); K.box(x - 1.7, x + 1.7, 2.1, 2.25, z - 1.7, z + 1.7, I, ''); K.box(x - 1.15, x + 1.15, 2.25, 4.3, z - 1.15, z + 1.15, W, 'b'); K.box(x - 1.18, x + 1.18, 3.1, 3.85, z - .9, z + .9, { k: 0, c: 0x20282c, r: .1 }, ''); K.box(x - 1.5, x + 1.5, 4.3, 4.42, z - 1.5, z + 1.5, I, ''); K.quad([x - 1.7, 2.1, z + .5], [x - 1.7, 2.1, z - .5], [x - 5, .2, z - .5], [x - 5, .2, z + .5], I); } // a lifeguard's hut
+}
+export function build(K) {
+  for (const hi of [1, 0]) {
+    for (let i = 0; i < 6; i++) { K.into('g' + i, hi); road(K, i * 48, i * 48 + 48); }
+    const keep = [K.boxes, K.ramps, K.rails, K.trees, K.cars]; if (!hi) { K.boxes = []; K.ramps = []; K.rails = []; K.trees = []; K.cars = []; }
+    for (let b = 0; b < 3; b++) { K.into('w' + b, hi); sidewalk(K, b, 1, B, 24, CON); sidewalk(K, b, -1, -B, 46, CON); corners(K, b, 1); }
+    for (let b = 0; b < 3; b++) { K.into('r' + b, hi); beach(K, b); } K.into('l0', hi); row(K, -1, 2.6, 81.4, 3, 'beach', 0, -B); K.into('l1', hi); yard(K, 1, { wall: { k: L.plain, c: 0xf0e2c4, r: .9 }, frame: 0x4d8a94, top: 0xd98a5a }); K.into('l2', hi); row(K, -1, 194.6, 273.4, 8, 'beach', 6, -B);
+    const o = { hyd: 0xd8b02a, palm: 1 }; for (let b = 0; b < 3; b++) { K.into('w' + b, hi); curbside(K, b, 1, b * 2 + 1, o); curbside(K, b, -1, b * 2 + 2, { ...o, meters: b !== 1 }); } for (const b of [0, 2]) { K.into('w' + b, hi); K.at('E', 0, SW, 0); for (const z of [16, 31, 48, 66]) P.slatBench(K, -(b * 96 + z), -8.0, 2.1, { c: 0x6f9aa0 }); P.ledge(K, -(b * 96 + 41), -(b * 96 + 35), -8.6, -8.0, .42, LED); K.home(); }
+    for (let z = 9; z < 280; z += 6.1) { const b = Math.floor(z / 96), q = z - b * 96; if (q > 8 && q < 76 && (z * 7.3 | 0) % 5 !== 0) K.cars.push({ x: -4.42, z, d: 1, k: ['coupe', 'suv', 'pickup', 'coupe', 'van', 'sedan'][(z * 3.7 | 0) % 6], c: look.paint[(z * 1.9 | 0) % 8] }); }
+    if (!hi) [K.boxes, K.ramps, K.rails, K.trees, K.cars] = keep;
+  }
+}
+/** the ocean with lines of white water, dry hills, a few towers inland */
+export function skyline(K) {
+  K.into('far', 1); K.home(); const r = rng(21), W = { k: L.plain, c: 0x2b6f92, r: .16, s: 40 }, F = { k: L.plain, c: 0xf3f8f8, r: .9 }; K.flat(45, 120, -2600, 2600, -.02, { ...SAND, s: 3 }); K.flat(74, 95, -2600, 2600, .0, { k: L.plain, c: 0x9a8a68, r: .16, s: 9 }); K.flat(88, 2800, -2600, 2600, .03, W); K.flat(88, 130, -2600, 2600, .035, { ...W, c: 0x4f94a0 }); for (const x0 of [86, 97, 112, 131]) for (let z = -700; z < 700; z += 9) { const a = x0 + Math.sin(z * .021 + x0) * 3, c = x0 + Math.sin((z + 9) * .021 + x0) * 3, w = (.4 + r() * 1.6) * (x0 > 100 && r() < .4 ? 0 : 1), q = .4 + r() * 1.4; if (w) K.quad([a, .06, z + 9 - 9], [c + 0, .06, z + 9], [c + q, .06, z + 9], [a + w, .06, z], F).quad([a + w, .06, z], [c + q, .06, z + 9], [c, .06, z + 9], [a, .06, z], F); }
+  hills(K, -1700, 230, 0x9a8f72, r); hills(K, 1700, 170, 0xa2967a, r); const T_ = (x, z, w, h, c, k) => P.tower(K, x - w / 2, x + w / 2, z - w / 2, z + w / 2, h, c, k); T_(-90, -430, 34, 80, 0xe6dcc8, L.ashlar); T_(-150, -520, 38, 130, 0xa9bcc8, 0); T_(-60, -600, 34, 70, 0xe0cfb4, L.ashlar); T_(-210, -480, 40, 160, 0x8fa9bb, 0); T_(-120, 420, 36, 90, 0xe6dcc8, L.ashlar); T_(-180, 520, 40, 140, 0x9fb4c4, 0);
+}
