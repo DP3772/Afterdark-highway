@@ -7,13 +7,20 @@ const cl = (x, a, b) => Math.min(b, Math.max(a, x)), sm = x => { x = cl(x, 0, 1)
 export class Ride {
   constructor(wave) { this.w = wave; this.o = {}; this.p = {}; }
   place(x, u, o) { if (u > M - 1) { this.w.at(x, M - 1, o); o.s -= (u - M + 1) * FLAT; o.y *= Math.exp(-(u - M + 1) * FLAT * .2); return o; } if (u >= 0) return this.w.at(x, u, o); this.w.at(x, 0, o); o.s += -u * FLAT; o.y = 0; return o; }
+  /** the highest water at (x, s): over the top of a lip, not under it */
+  sea(x, s) { const o = this.q2 ||= {}; let y = 0, ps, py; for (let u = 0; u < M; u += 3) { this.w.at(x, u, o); if (u && (ps - s) * (o.s - s) <= 0) y = Math.max(y, py + (o.y - py) * (s - ps) / (o.s - ps || 1)); ps = o.s; py = o.y; } if (s < ps) y = Math.max(y, py * Math.exp(-(ps - s) * .2)); return y; }
   /** board: { drag, turn, grip, paddle, stable, len } */
-  start(x, s, board) { const o = this.w.at(x, 0, this.o); Object.assign(this, { x, u: -(s - o.s) / FLAT, vx: 0, vu: this.w.speed, a: -Math.PI / 2, mode: 'prone', t: 0, stand: 0, lean: 0, spin: 0, pumpT: 0, pumpCd: 0, stallK: 0, tube: 0, tubeT: 0, tubeBest: 0, wash: 0, top: 0, dist: 0, load: 1, air: 0, moves: [], flow: 0, turnA: 0, turnDir: 0, lastSnap: -9, why: '', b: board, ready: 0, face: 0, high: 0, slip: 0, upT: 0, tubeRun: 0, tubeNow: false, hit: 0, turnHi: 0, turnSp: 0, slowT: 0, late: 0, sw: 0, trk: null, th: 0, yaw: 0, shove: 0, fly: null, lift: 0, want: '', note: '' }); this.sense(); }
+  start(x, s, board) { const o = this.w.at(x, 0, this.o); Object.assign(this, { x, u: -(s - o.s) / FLAT, vx: 0, vu: this.w.speed, a: -Math.PI / 2, mode: 'prone', t: 0, stand: 0, lean: 0, spin: 0, pumpT: 0, pumpCd: 0, stallK: 0, tube: 0, tubeT: 0, tubeBest: 0, wash: 0, top: 0, dist: 0, load: 1, air: 0, moves: [], flow: 0, turnA: 0, turnDir: 0, lastSnap: -9, why: '', b: board, ready: 0, face: 0, high: 0, slip: 0, upT: 0, tubeRun: 0, tubeNow: false, hit: 0, turnHi: 0, turnSp: 0, slowT: 0, late: 0, sw: 0, trk: null, th: 0, yaw: 0, shove: 0, fly: null, lift: 0, want: '', note: '', leaving: 0, byHand: 0, off: 0, noRope: 0 }); this.sense(); }
+  /** move to a place `s` metres in front of the wave (behind it when below 0), whatever shape the wave has there now */
+  put(s) {
+    const w = this.w, o = {}, a = w.at(this.x, 0, o).s, e = w.at(this.x, M - 1, o).s; if (s >= a) this.u = -(s - a) / FLAT; else if (s <= e) this.u = M - 1 + (e - s) / FLAT; else { let b = 1e9, q = a, at = 0; for (let u = 1; u < M; u++) { const c = w.at(this.x, u, o).s; if ((q - s) * (c - s) <= 0) { const v = u - 1 + (q - s) / (q - c || 1), d = Math.abs(v - this.u); if (d < b) { b = d; at = v; } } q = c; } this.u = at; }
+    this.sense();
+  }
   /** back down on the board where the surfer is, to wait for the next wave */
-  lie() { const { x, u, vx, vu, a, b, s0, tau0 } = this; this.start(x, this.s, b); Object.assign(this, { x, u, vx: vx * .5, vu: vu * .5 + this.w.speed * .5, a, s0, tau0, mode: 'down', stand: 1, line: 1 }); }
+  lie() { const { x, u, vx, vu, a, b, s0, tau0 } = this; this.start(x, this.s, b); Object.assign(this, { x, u, vx: vx * .5, vu: vu * .5 + this.w.speed * .5, a, s0, tau0, mode: 'down', stand: 1, line: 1 }); this.sense(); }
   /** put the wave `secs` away, timed so its face reaches the surfer just before it throws */
   approach(x, secs, board) {
-    if (this.w.tow) { const w = this.w, s = w.speed * secs + w.H; this.start(x, s, board); this.tau0 = -2.1 - (secs + 5) * .55 / w.ts; this.s0 = s; for (let i = 0; i < 4; i++) w.x += (this.tau0 - w.tau(x)) * w.peel * w.ts; this.lead = x - w.x; this.sense(); return; }
+    if (this.w.tow) { const w = this.w, s = w.speed * secs + w.H; this.tau0 = -2.1 - (secs + 5) * .55 / w.ts; this.s0 = s; for (let i = 0; i < 4; i++) w.x += (this.tau0 - w.tau(x)) * w.peel * w.ts; this.lead = x - w.x; this.start(x, s, board); this.put(s); return; }
     const w = this.w, s = w.speed * secs + w.H, adv = w.adv, arrive = s / (w.speed - 2) * w.peel * .55; // how far ahead of the break the surfer waits: try it out, paddling, until the face is steep but not yet throwing
     let best = 1e9, bm = arrive + w.ts * w.peel, step = w.ts * w.peel * .9; const look = m => { w.x = x - m; this.start(x, s, board); for (let k = 0; k < 900 && this.mode === 'prone' && !this.ready; k++) { this.step(.02, { turn: 0, pump: 1, up: 0 }); } const e = this.ready ? Math.abs(this.tau + 1.05) + .5 * Math.max(0, this.t - secs - 1.4) : 99; if (e < best) { best = e; bm = m; } };
     const m0 = bm; for (let i = -5; i <= 7; i++) look(m0 + i * step); for (let i = 0; i < 4; i++) { step *= .5; const c = bm; look(c - step); look(c + step); } w.x = x - bm; w.adv = adv; this.lead = bm; this.start(x, s, board); this.s0 = s; this.tau0 = this.tau;
@@ -26,11 +33,17 @@ export class Ride {
     this.steep = Math.atan2(this.ty, -this.ts); // 0 flat, PI/2 vertical, more = overhanging
     const n2 = this.place(x, u + 8, {}), n1 = this.place(x, u - 8, {}); this.curve = cl(((Math.atan2(n2.y - a.y, a.s - n2.s) - Math.atan2(a.y - n1.y, n1.s - a.s))) / Math.max(.2, 8 * this.per), -3, 3);
   }
-  update(dt, inp) { if (inp.q) this.want = 'turn'; else if (inp.e) this.want = 'spin'; else if (inp.up && this.mode === 'ride') this.want = 'jump'; const n = Math.max(1, Math.ceil(dt / .009)); for (let i = 0; i < n && !this.done; i++) this.step(dt / n, inp); }
+  update(dt, inp) { if (inp.q) this.want = 'turn'; else if (inp.e) this.want = 'spin'; else if (inp.up && this.mode === 'ride') this.want = 'jump'; if (this.mode === 'ride' && !this.fly) { // holding the turn up the face at the top takes the surfer over the back; turning down again keeps the wave
+      if (this.leaving && this.byHand && inp.turn < -.3) this.leaving = this.byHand = 0; this.off = !this.leaving && inp.turn > .5 && this.a > .35 && this.tube < .3 && this.y > this.h * .5 ? this.off + dt : 0; if (this.off > .4) { this.leave(); this.byHand = 1; } }
+    if (this.leaving) inp = this.exit(dt, inp); const n = Math.max(1, Math.ceil(dt / .009)); for (let i = 0; i < n && !this.done; i++) this.step(dt / n, inp); }
   get done() { return this.mode === 'fall' || this.mode === 'out'; }
   end(mode, why) { this.mode = mode; this.why = why; }
+  /** the surfer has had enough of this wave: steer up the face and out over the back */
+  leave() { if (this.upT && !this.done && !this.leaving) this.leaving = .001; }
+  /** steering while leaving: up the face, unless the lip or the tube is in the way */
+  exit(dt, inp) { this.leaving += dt; const up = this.tube < .4 ? 1.0 : .05; this.want = ''; return { ...inp, turn: cl(wrapA(up - this.a) * 2.2, -1, 1), pump: 0, stall: 0, up: 0 }; }
   step(dt, inp) {
-    const w = this.w, B = this.b, tow = this.mode === 'tow', prone = this.mode === 'prone' || this.mode === 'down' || tow; this.t += dt; if (w.tow && this.mode === 'prone' && inp.up && this.line) { this.mode = 'tow'; this.towT = 0; inp.up = 0; return; } if (tow) return this.towed(dt, inp); if (this.mode === 'down') { this.stand -= dt / .9; if (this.stand <= 0) { this.stand = 0; this.mode = 'prone'; } } const dx = this.x - w.x, rt = this.rideT();
+    const w = this.w, B = this.b, tow = this.mode === 'tow', prone = this.mode === 'prone' || this.mode === 'down' || tow; this.t += dt; if (w.tow && this.mode === 'prone' && inp.up && this.line) { inp.up = 0; if (this.noRope) this.note = 'The jet ski is on its way back to you'; else if (this.u > 0 && this.s < w.speed * .9) this.note = this.s > 0 ? 'Too late for this one, let it pass' : 'Wait for the next wave'; else { this.mode = 'tow'; this.towT = 0; return; } } if (tow) return this.towed(dt, inp); if (this.mode === 'down') { this.stand -= dt / .9; if (this.stand <= 0) { this.stand = 0; this.mode = 'prone'; } } const dx = this.x - w.x, rt = this.rideT();
     // how fast the wave peels: it waits a little at the take-off, then runs; a surfer far out on the shoulder finds the next section breaking sooner
     this.run = w.peel * (prone ? .55 : .55 + .45 * sm(w.tow ? (rt - 2.5) / 3 : (rt - .5) / 1.6)) * (1 + .42 * sm((dx - 4) / 12) - .12 * sm((-dx - 5) / 5)); w.x += this.run * dt; w.adv += w.speed * dt; this.sense(); const st = this.steep, W = this.stream;
     if (this.fly) return this.flight(dt, inp);
@@ -50,13 +63,15 @@ export class Ride {
     let drag = prone ? .30 * rd + .013 * rd * Math.abs(rd) + .7 * Math.sign(rd) * sm(Math.abs(rd)) : (.35 * Math.sign(rd) + B.drag * rd * Math.abs(rd)) * dig + this.stallK * (.9 + .32 * rd); if (loose) drag *= 1 + .35 * loose; const hold = (prone ? 2.2 : B.grip * (1 - .82 * loose)) * cl(this.load, .5, 1.6), lat = cl(rl * hold, -B.edge * G * cl(this.load, .5, 1.7), B.edge * G * cl(this.load, .5, 1.7));
     let ax = -drag * d + lat * l, au = -drag * l - lat * d; if (this.wash > 0 && on) { ax *= .6; }
     if (prone && inp.pump) { const push = B.paddle * Math.max(0, 1 - rd / 3.1); ax += push * d; au += push * l; } // paddling
-    au -= G * Math.sin(Math.min(st, 1.65)); ax -= G * this.gx * .6; // down the slope
+    au -= G * Math.sin(Math.min(st, 1.65)) * (this.leaving ? .72 : 1); ax -= G * this.gx * .6; // down the slope
     // pumping: legs push against the extra weight at the bottom of the face, and that work becomes speed
     if (on) { this.pumpCd -= dt; if (inp.pump && this.pumpCd <= 0) { this.pumpT = .34; this.pumpCd = .62; this.pumpK = cl(this.load - .55, .12, 1.5); } if (this.pumpT > 0) { this.pumpT -= dt; const p = 5.6 * this.pumpK * B.pump; ax += p * d; au += p * l; } }
     this.vx += ax * dt; this.vu += au * dt; const load = Math.cos(st) + this.curve * this.vu * this.vu / G + .5 * Math.abs(this.spin) * sp / G; this.load += (cl(load, .15, 3) - this.load) * Math.min(1, dt * 12);
+    if (this.leaving && on && this.tube < .4) { // ride the water that streams up the face over the top, keeping ahead of the break
+      const k = Math.min(1, dt * 5), T = 1.1 + .11 * w.H; let d = 0; for (let u = Math.max(0, this.u), a = this.place(this.x, u, {}); u < w.crest + 14; u += 6) { const b = this.place(this.x, u + 6, {}); d += Math.hypot(b.s - a.s, b.y - a.y); a = b; } this.vu += (Math.min(w.speed * 1.1, Math.max(3.2, d / Math.max(.35, T - this.leaving))) - this.vu) * k; this.vx += (Math.max(this.vx, this.run * 1.05 + 1) - this.vx) * k; }
     this.x += this.vx * dt; this.u += this.vu * dt / Math.max(this.per, .004); this.dist += this.speed * dt; this.top = Math.max(this.top, on ? this.speed : 0);
     // ---- the lip, the top and the back ----
-    const lim = this.limit(); if (this.u > lim && !(prone && this.line)) { if (this.tau < -.15 || lim >= w.crest) { if (this.u > w.crest + (w.tow ? 4 : 10)) return this.end('out', on ? 'kick' : 'missed'); } else { this.u = lim; if (this.vu > 0) { this.hit = Math.max(this.hit || 0, this.vu); this.vu *= -.12; } } }
+    const lim = this.limit(); if (this.u > lim && !(prone && this.line)) { if (this.tau < -.15 || lim >= w.crest) { if (this.u > w.crest + (this.leaving ? 3 : w.tow ? 4 : 10)) return this.end('out', on ? 'kick' : 'missed'); } else if (this.leaving && on && this.tube < .4) return this.end('out', 'kick'); else { this.u = lim; if (this.vu > 0) { this.hit = Math.max(this.hit || 0, this.vu); this.vu *= -.12; } } }
     if (prone) return this.prone(dt, inp);
     if (this.mode === 'up') { this.stand += dt / B.popup; if (this.stand >= 1) { this.stand = 1; this.mode = 'ride'; } }
     this.judge(dt, sp); this.danger(dt);
@@ -87,7 +102,8 @@ export class Ride {
   trim() { const f = this.y / this.h, want = .46 - .27 * sm(this.tube), up = cl((want - f) * 2.4 - this.vu * .16, -1, 1); return wrapA(this.flowA + .12 + up * .55); }
   /** on the rope: the driver keeps ahead of the wave, lets it catch up, and stays just clear of where it breaks */
   towed(dt, inp) {
-    const w = this.w; w.x += w.peel * .55 * dt; w.adv += w.speed * dt; this.run = w.peel * .55; this.sense(); this.towT += dt; this.stand = cl((this.towT - .6) / .9, 0, 1); this.load += (1 - this.load) * Math.min(1, dt * 6); this.lean += (inp.turn * .5 - this.lean) * Math.min(1, dt * 5); const lead = this.s / w.H, pull = sm((this.towT - .5) / 1.4);
+    const w = this.w; let L = this.s / w.H, eta = .4; while (L > 1.72 && eta < 14) { L -= w.speed * cl((L - 1.0) * .36, .07, .7) * .1 / w.H; eta += .1; } // the driver picks the moment: the wave starts to stand up here just as it lifts the surfer
+    this.run = w.peel * cl((-2.3 - this.tau) * w.ts / eta, .25, 1.8); w.x += this.run * dt; w.adv += w.speed * dt; this.sense(); this.towT += dt; this.stand = cl((this.towT - .6) / .9, 0, 1); this.load += (1 - this.load) * Math.min(1, dt * 6); this.lean += (inp.turn * .5 - this.lean) * Math.min(1, dt * 5); const lead = this.s / w.H, pull = sm((this.towT - .5) / 1.4);
     const vu = lerp(w.speed, w.speed * cl((lead - 1.0) * .36, .07, .7), pull), vx = pull * cl(this.run + (this.tau + 2.1) * w.ts * w.peel * .5 + w.peel * .35 * sm((2.2 - lead) / 1.2), -2, w.peel * 1.5) + inp.turn * 1.5 * pull, lim = 9 * dt; this.vu += cl(vu - this.vu, -lim, lim); this.vx += cl(vx - this.vx, -lim, lim); this.x += this.vx * dt; this.u += this.vu * dt / Math.max(this.per, .004); this.speed = Math.hypot(this.vx, w.speed + this.vu * this.ts, this.vu * this.ty); this.dist += this.speed * dt;
     const to = Math.atan2(-(w.speed - this.vu), this.vx + .01); this.a = wrapA(this.a + wrapA(to - this.a) * Math.min(1, dt * 3)); this.flowA = Math.atan2(this.vu - this.stream, this.vx); this.ready = this.stand >= 1 && this.steep > .27 ? 1 : 0;
     if (this.tau > w.td * .9 && this.u > w.inner - 26 && this.u < w.crest + 6) return this.end('fall', 'lip'); if (this.u > w.crest + 4) { this.mode = 'down'; return; }
@@ -103,7 +119,7 @@ export class Ride {
     // the falling lip: does it land on the surfer?
     if (this.tau > .35 && this.tau < w.td + .4 && w.power * w.H > .9 && !w.spill) { const t = w.at(this.x, w.tip, {}), body = this.y + (this.tube > .5 ? 1.0 : 1.45); if (Math.abs(t.s - this.s) < .42 + .03 * w.H && t.y < body && t.y > this.y - .1 && this.u < w.inner - 2) return this.end('fall', 'lip'); }
     // whitewater
-    const deep = this.tau - w.td - (w.spill ? .60 : .40); if (deep > 0) { this.wash += dt * (1 + deep) * (this.tubeNow ? 2.6 : 1); this.vx -= dt * 1.2; if (this.wash > this.b.stable) return this.end('fall', this.tubeNow ? 'tube' : 'foam'); } else this.wash = Math.max(0, this.wash - dt * .7);
+    const deep = this.tau - w.td - (w.spill ? .60 : .40); if (deep > 0) { this.wash += dt * (this.leaving ? .5 : 1) * (1 + deep) * (this.tubeNow ? 2.6 : 1); this.vx -= dt * 1.2; if (this.wash > this.b.stable) return this.end('fall', this.tubeNow ? 'tube' : 'foam'); } else this.wash = Math.max(0, this.wash - dt * .7);
     if (on && this.speed < w.speed * .55 && this.y < .12 * this.h && this.tau < -2.5) { this.slowT = (this.slowT || 0) + dt; if (this.slowT > 1) return this.end('out', 'lost'); } else this.slowT = 0;
     if (on && this.u < -60) return this.end('out', 'beach');
   }

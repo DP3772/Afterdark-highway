@@ -20,7 +20,7 @@ export function varyAt(x, c) { x = x / NSTEP; const i = Math.floor(x), f = sm(x 
 
 export class Wave {
   /** spill: a mushy wave whose crest tumbles down the face instead of throwing a lip */
-  constructor(d, spill = 0) {
+  constructor(d, spill = 0, back = [9, 13]) {
     const raw = b64(d.data), n = d.m * d.k, dv = new DataView(raw.buffer), i16 = (o, s) => Float64Array.from({ length: n }, (_, i) => dv.getInt16((o * n + i) * 2, true) * s), u8 = (o, a, b) => Float64Array.from({ length: n }, (_, i) => a + raw[n * 6 + o * n + i] / 255 * (b - a));
     const ch = [i16(0, .0008), i16(1, .0002), i16(2, .0008), u8(0, 0, Math.PI), u8(1, 0, Math.PI), u8(2, 0, 2), u8(3, -1, 4), u8(4, -2, 2)];
     this.c = d.c; this.td = spill ? .15 : d.td; this.spill = spill; this.t0 = d.ta; this.K = Math.floor((d.tc - d.ta) / DT) + 1; const K = this.K;
@@ -32,6 +32,8 @@ export class Wave {
     for (let i = 0; i < K * M; i++) { f[1][i] = Math.max(f[1][i], -.02); f[3][i] = cl(f[3][i], 0, Math.PI); f[4][i] = cl(f[4][i], 0, Math.PI); f[5][i] = Math.max(f[5][i], .004); }
     // the front of the broken wave stands on the flat water: no fold under its foot
     for (let k = 0; k < K; k++) { let w = spill ? cl((ta[k] + .5) / .5, 0, 1) : cl((ta[k] - d.td - .35) / .45, 0, 1); w = w * w * (3 - 2 * w); if (w <= 0) continue; let m = f[0][k * M + M - 1], y = f[1][k * M + M - 1]; const lean = spill ? .6 : .35, top = (() => { let b = 0; for (let i = 1; i < M; i++) if (f[1][k * M + i] > f[1][k * M + b] + 1e-5) b = i; return b; })(); for (let i = M - 2; i >= 0; i--) { const j = k * M + i, y0 = f[1][j], y1 = i < top ? Math.min(y, y0) : y0; m = Math.max(m + lean * Math.max(0, i < top ? y - y1 : 0), f[0][j]); y = y1; f[0][j] += (m - f[0][j]) * w; f[1][j] += (y1 - y0) * w; } }
+    // far behind the crest the sea is level again (from back[0] to back[1] wave heights, and from back[2] to back[3] in front), so the next wave can take over without a step
+    for (let i = 0; i < K * M; i++) { const e = cl((-f[0][i] - back[0]) / (back[1] - back[0]), 0, 1); if (e > 0) f[1][i] *= 1 - e * e * (3 - 2 * e); if (back[2]) { const g = cl((f[0][i] - back[2]) / (back[3] - back[2]), 0, 1); f[1][i] *= 1 - g * g * (3 - 2 * g); } }
     const A = new Float32Array(K * M * 4), B = new Float32Array(K * M * 4);
     for (let k = 0; k < K; k++) for (let i = 0; i < M; i++) { const j = k * M + i, a = k * M + Math.max(0, i - 1), b = k * M + Math.min(M - 1, i + 1); A.set([f[0][j], f[1][j], f[2][j], f[5][j]], j * 4); B.set([f[3][j], f[4][j], f[0][b] - f[0][a], f[1][b] - f[1][a]], j * 4); }
     const tex = (a, w, h) => { const t = new T.DataTexture(a, w, h, T.RGBAFormat, T.FloatType); t.minFilter = t.magFilter = T.NearestFilter; t.needsUpdate = true; return t; };
