@@ -134,6 +134,8 @@ body[data-mode=crash] #crack{animation:crk 1.3s ease-out forwards}
 
 #fps{position:fixed;left:50%;top:calc(4px + var(--t));transform:translateX(-50%);font:600 12px/1 ui-monospace,Menlo,monospace;background:rgba(0,0,0,.45);color:#cfe;padding:4px 8px;border-radius:8px;z-index:7;pointer-events:none}
 
+body[data-mode="menu"] #fps{display:none}
+
 .land #sheet,.land #go{width:min(380px,calc(var(--cw,100vw) * .42))}
 .land #top{right:calc(min(380px,calc(var(--cw,100vw) * .42)) + 24px)}
 .land #go{height:50px;font-size:22px;bottom:calc(8px + var(--b))}
