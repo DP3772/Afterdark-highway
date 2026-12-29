@@ -31,7 +31,7 @@ function setMap(id) {
   if (world) { root.remove(world, dome); world.traverse(o => { o.geometry?.dispose(); const m = o.material; if (m) { m.map?.dispose(); for (const u of Object.values(m.uniforms || {})) if (u?.value?.isTexture) u.value.dispose(); m.dispose?.(); } }); sky.dispose(); pools.forEach(p => { root.remove(p.m); p.m.geometry.dispose(); }); root.remove(wheels); wheels.geometry.dispose(); }
   world = map.build(); sky = bakeSky(R, map.sky); dome = makeDome(sky.texture, map.low); root.add(world, dome);
   C(U.uFog.value, map.fog); U.uFogD.value = map.fogD; U.uLamp.value.set(...map.lamp); U.uLampP.value.set(...map.lampP); U.uSun.value.set(...map.sun).normalize(); C(U.uSunC.value, map.sunC);
-  u.wet.value = map.wet; u.rain.value = map.rain; C(u.amb.value, map.amb); C(u.line.value, map.line2); C(u.base.value, map.base); u.beam.value = map.beam; rain.visible = !!map.rain;
+  u.wet.value = map.wet; u.paint.value.set(map.edge ?? 1, map.dash ?? 1); u.rain.value = map.rain; C(u.amb.value, map.amb); C(u.line.value, map.line2); C(u.base.value, map.base); u.beam.value = map.beam; rain.visible = !!map.rain;
   scene.fog = new T.FogExp2(new T.Color().setRGB(...map.fog), map.fogD); hemi.color.set(map.hemi[0]); hemi.groundColor.set(map.hemi[1]); hemi.intensity = map.hemi[2];
   sun.color.setRGB(...map.sunC); sun.intensity = map.night ? 0 : 1.5; sun.position.copy(U.uSun.value).multiplyScalar(50); head.intensity = map.night ? 260 : 0;
   // reflections on paint and chrome come from this map's own sky
@@ -99,7 +99,7 @@ function update(dt) {
   if (G.mode !== 'crash' && G.mode !== 'over') G.tilt *= Math.exp(-dt * 6);
   if (G.mode !== 'ride') G.wh *= Math.exp(-dt * 5);
   // bends and rises
-  const v = G.v; if ((G.seg -= v * D) < 0) { G.seg = 260 + Math.random() * 420; const c = (Math.random() * 2 - 1); G.tc = Math.sign(c) * Math.abs(c) ** .7 * .00036; G.ty = (Math.random() * 2 - 1) * .00007; }
+  const v = G.v; if ((G.seg -= v * D) < 0) { G.seg = 260 + Math.random() * 420; const c = (Math.random() * 2 - 1); G.tc = Math.sign(c) * Math.abs(c) ** .7 * .00036 * (map.bend ?? 1); G.ty = (Math.random() * 2 - 1) * .00007 * (map.hill ?? 1); }
   if (G.mode === 'menu') { G.tc = .00012; G.ty = 0; } const e = Math.min(1, D * .42); G.cx += (G.tc - G.cx) * e; G.cy += (G.ty - G.cy) * e; G.head += G.cx * 2 * v * D; G.head *= Math.exp(-D * .12);
   G.s = (G.s + v * D) % LOOP; G.shake *= Math.exp(-dt * 4);
   // traffic
@@ -131,7 +131,12 @@ function draw(dt, now) {
   if (G.mode === 'crash' && G.v > 4) for (let k = 0; k < Math.min(6, G.v * .25); k++) { const i = spk.n++ % SPK, d = G.dir || 1; spk.p.set([G.x + d * (.3 + Math.random() * .25), .04, -.4 + Math.random() * 1.2], i * 3); spk.v.set([(Math.random() - .5) * 3 + d * 1.2, Math.random() * 2.6, G.v * (.25 + Math.random() * .35)], i * 3); spk.l[i] = 1; }
   for (let i = 0; i < SPK; i++) if (spk.l[i] > 0) { spk.l[i] -= D * 1.7; spk.v[i * 3 + 1] -= 9.8 * D; for (let k = 0; k < 3; k++) spk.p[i * 3 + k] += spk.v[i * 3 + k] * D; if (spk.p[i * 3 + 1] < 0) { spk.p[i * 3 + 1] = 0; spk.v[i * 3 + 1] *= -.35; } }
   spkG.attributes.position.needsUpdate = spkG.attributes.life.needsUpdate = true; sparks.visible = G.mode === 'crash' || G.mode === 'over';
-  const b = bike.g; b.position.set(G.x, 0, 0); const buzz = Math.sin(now * 61) * .0009 * G.rpm + (Math.random() - .5) * .0016 * Math.min(1, G.v / 60); b.position.y = buzz; const th = G.wh, RZ = .7; b.rotation.set(th, inMenu || seat ? 0 : -G.vx / Math.max(18, G.v) * .8, G.lean + fall, 'YXZ'); b.position.y += RZ * Math.sin(th); b.position.z = RZ * (1 - Math.cos(th)); if (inMenu) b.rotation.z = .1; if (seat) b.rotation.z = 0; bike.steer.rotation.set(0, 0, 0); bike.steer.rotation.y = inMenu ? .3 : -G.steer * .05; bike.spin.forEach(w => w.rotation.x -= G.v * D / .305); const cb = G.mode === 'crash' || G.mode === 'over' ? sm(G.mode === 'over' ? 1 : G.crashT / 1.5) : 0; bike.arms.visible = !inMenu && cb < .12; if (cb) b.rotation.y += G.spin || 0; if (bike.holo) bike.holo.mesh.visible = !third;
+  const b = bike.g; b.position.set(G.x, 0, 0); const buzz = Math.sin(now * 61) * .0009 * G.rpm + (Math.random() - .5) * .0016 * Math.min(1, G.v / 60); b.position.y = buzz;
+  // suspension: the nose dips under braking and squats under power, settling on a damped spring; a light kick at each road joint
+  if (G.mode === 'ride') { const acc = clamp((G.v - (G.pv ?? G.v)) / Math.max(dt, 1e-3), -40, 40), want = clamp(acc * .0035, -.05, .025) * (G.wh > .01 ? 0 : 1), j = Math.floor(G.dist / 14.5); G.pv = G.v;
+    if (j !== G.joint) { G.joint = j; G.spv = (G.spv || 0) + (Math.random() < .5 ? -1 : 1) * .05 * clamp(G.v / 60, 0, 1.3); }
+    G.spv = (G.spv || 0) + ((want - (G.sp || 0)) * 140 - (G.spv || 0) * 15) * Math.min(dt, .05); G.sp = clamp((G.sp || 0) + G.spv * Math.min(dt, .05), -.07, .05); } else { G.sp = 0; G.spv = 0; G.pv = G.v; }
+  const th = G.wh + G.sp, RZ = .7; b.rotation.set(th, inMenu || seat ? 0 : -G.vx / Math.max(18, G.v) * .8, G.lean + fall, 'YXZ'); b.position.y += RZ * Math.sin(th); b.position.z = RZ * (1 - Math.cos(th)); if (inMenu) b.rotation.z = .1; if (seat) b.rotation.z = 0; bike.steer.rotation.set(0, 0, 0); bike.steer.rotation.y = inMenu ? .3 : -G.steer * .05; bike.spin.forEach(w => w.rotation.x -= G.v * D / .305); const cb = G.mode === 'crash' || G.mode === 'over' ? sm(G.mode === 'over' ? 1 : G.crashT / 1.5) : 0; bike.arms.visible = !inMenu && cb < .12; if (cb) b.rotation.y += G.spin || 0; if (bike.holo) bike.holo.mesh.visible = !third;
   // traffic instances
   // the four nearest cars behind, for the mirrors
   { const back = cars.filter(c => c.z > 2 && c.z < 140).sort((a, b) => a.z - b.z); for (let i = 0; i < 4; i++) { const c = back[i]; U.uMirCar.value[i].set(c ? c.x : 0, c ? c.z : 0, c ? c.t.hw : 0, c ? c.t.hl : 0); if (c) U.uMirCarC.value[i].set(c.c); } }
