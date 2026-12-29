@@ -58,9 +58,11 @@ function spawn(z, lane = Math.floor(Math.random() * 4)) {
   if (cars.filter(c => c.k === k).length >= 5) return; const big = t.hl > 4, base = [27, 24, 21, 18][lane] * (big ? .82 : 1);
   cars.push({ id: carId++, k, t, lane, x: LANES[lane], z, v: base * (.88 + Math.random() * .22), v0: base, c: k === 'taxi' ? [0xf2f2ee, 0x101114, 0xd8a017][carId % 3] : map.paint[Math.floor(Math.random() * map.paint.length)], seen: 0, lc: 0, r: 0 });
 }
+/** In the garage, traffic keeps out of the lane the bike stands in and the one the camera is in. */
+function garageLane() { const f = [0, 1, 2, 3].filter(l => Math.abs(LANES[l] - G.x) > 1.9 && Math.abs(LANES[l] - cam.position.x) > 2.3); return f[Math.floor(Math.random() * f.length)]; }
 function begin() { startAudio(); if (S.tilt === 1 && !useTilt()) startTilt().then(ok => { if (!ok) ui.toast('Tilt is not available here. Drag to steer.'); }); Object.assign(G, { mode: 'ride', x: 1.75, v: 22, vx: 0, lean: 0, dist: 0, nitro: 1, blk: 0, coins: 0, miss: 0, combo: 0, comboT: 0, t: 0, safe: 0, slow: 1, crashT: 0, shake: 0, top: 0, bestCombo: 0, fade: 0, wh: 0, whT: 0, whDist: 0, seat: 0, spin: 0 }); spk.l.fill(0); muffle(0); st = stats(); G.life = st.life; cars.length = 0; for (let i = 0; i < 5; i++) spawn(-130 - i * 85); ui.mode('ride'); }
 function menuAgain() { requestAnimationFrame(measure); }
-function menu() { menuAgain(); G.wh = G.whT = G.whDist = 0; inp.wheel = 0; G.mode = 'menu'; G.v = 0; G.vx = G.lean = 0; G.x = 1.75; G.slow = 1; G.fade = 0; cars.length = 0; ui.mode('menu'); }
+function menu() { menuAgain(); G.wh = G.whT = G.whDist = 0; inp.wheel = 0; G.mode = 'menu'; G.v = 0; G.vx = G.lean = 0; G.x = 1.75; G.slow = 1; G.fade = 0; cars.length = 0; cam.position.x = G.x + Math.sin(G.orbit) * 4.5; ui.mode('menu'); }
 function finish() {
   const km = G.dist / 1000, base = Math.round(km * 95), xp = Math.round(km * 130 + G.miss * 9), was = level(), rec = km > (S.best[S.map] || 0); if (rec) S.best[S.map] = +km.toFixed(2);
   const got = base + G.coins; S.coins += got; S.xp += xp; save(); G.mode = 'over'; ui.over({ km, base, bonus: G.coins, miss: G.miss, top: G.top, got, xp, rec, up: level() > was ? level() : 0 });
@@ -99,7 +101,7 @@ function update(dt) {
   if (G.mode === 'menu') { G.tc = .00012; G.ty = 0; } const e = Math.min(1, D * .42); G.cx += (G.tc - G.cx) * e; G.cy += (G.ty - G.cy) * e; G.head += G.cx * 2 * v * D; G.head *= Math.exp(-D * .12);
   G.s = (G.s + v * D) % LOOP; G.shake *= Math.exp(-dt * 4);
   // traffic
-  const dens = G.mode === 'menu' ? 7 : 6 + Math.min(15, G.dist / 420); if (cars.length < dens && Math.random() < dt * 5) G.mode === 'menu' ? spawn(60) : spawn(-420 - Math.random() * 200);
+  const dens = G.mode === 'menu' ? 7 : 6 + Math.min(15, G.dist / 420); if (cars.length < dens && Math.random() < dt * 5) G.mode === 'menu' ? spawn(60, garageLane()) : spawn(-420 - Math.random() * 200);
   for (let i = cars.length - 1; i >= 0; i--) {
     const c = cars[i]; let lead = null; for (const o of cars) if (o !== c && o.lane === c.lane && o.z < c.z && (!lead || o.z > lead.z)) lead = o; const gap = lead ? c.z - lead.z - c.t.hl - lead.t.hl : 99; c.v += ((gap < 14 ? Math.min(c.v0, lead.v * .94) : c.v0) - c.v) * Math.min(1, D);
     if (!c.lc && G.mode === 'ride' && c.z < -70 && G.dist > 1200 && Math.random() < D * .05) { const L = c.lane + (Math.random() < .5 ? 1 : -1); if (L >= 0 && L < 4 && !cars.some(o => o !== c && o.lane === L && Math.abs(o.z - c.z) < 16)) { c.lane = L; c.lc = 1; } }
@@ -136,8 +138,7 @@ function draw(dt, now) {
   if (inMenu) { const sideways = asp > 1.1 && !G.studio && free, fw = sideways ? free[1] - free[0] : 0, a = G.orbit + Math.sin(now * .17) * .05, r = G.studio ? 2.75 : asp < 1 ? 4.5 : 4.1 * (sideways ? clamp(400 / Math.max(fw, 1), 1, 1.55) : 1), e = G.el; cam.position.set(G.x + Math.sin(a) * r * Math.cos(e), .62 + Math.sin(e) * r, Math.cos(a) * r * Math.cos(e)); cam.rotation.set(0, 0, 0); cam.up.set(0, 1, 0); cam.lookAt(G.x + (asp > 1.1 && !G.studio && !free ? 1.05 * Math.cos(a) : 0), asp < 1 ? -.02 : .55, asp > 1.1 && !G.studio && !free ? -1.05 * Math.sin(a) : 0); fov += (44 - fov) * Math.min(1, dt * 7);
     // centre the bike in the space the garage panel leaves free
     if (sideways) { const [W, H] = size(); cam.setViewOffset(W, H, W / 2 - (free[0] + free[1]) / 2, 0, W, H); } else if (cam.view) cam.clearViewOffset(); }
-  else if (cam.view) cam.clearViewOffset();
-  else { const E = bike.eye, l = G.lean * .62; const c = Math.cos(G.lean), s = Math.sin(G.lean); const ct = Math.cos(th), st2 = Math.sin(th), rz = E[1] - RZ; cam.position.set(G.x - s * E[0] * .8 + sx, E[0] * (.25 + c * .75) + sy - G.tilt * .75 - G.brake * .025 + E[0] * (ct - 1) - rz * st2, E[1] + G.boost * .05 - G.brake * .04 + E[0] * st2 + rz * (ct - 1)); cam.rotation.set(E[2] - G.brake * .035 + G.boost * .012 + th * .8, 0, l + fall * .55, 'YXZ'); fov += (60 + kv * 13 + G.boost * 9 - fov) * Math.min(1, dt * 5); }
+  else { if (cam.view?.enabled) cam.clearViewOffset(); const E = bike.eye, l = G.lean * .62; const c = Math.cos(G.lean), s = Math.sin(G.lean); const ct = Math.cos(th), st2 = Math.sin(th), rz = E[1] - RZ; cam.position.set(G.x - s * E[0] * .8 + sx, E[0] * (.25 + c * .75) + sy - G.tilt * .75 - G.brake * .025 + E[0] * (ct - 1) - rz * st2, E[1] + G.boost * .05 - G.brake * .04 + E[0] * st2 + rz * (ct - 1)); cam.rotation.set(E[2] - G.brake * .035 + G.boost * .012 + th * .8, 0, l + fall * .55, 'YXZ'); fov += (60 + kv * 13 + G.boost * 9 - fov) * Math.min(1, dt * 5); }
   // after a fall the view leaves the rider's eyes and settles behind the sliding bike
   if (cb > 0) { q0.copy(cam.quaternion); p0.copy(cam.position); const d = G.dir || 1, o = G.mode === 'over' ? now * .06 : 0; p1.set(G.x - d * (2.2 + Math.sin(o)), 1.35 + cb * .25, 3.4 + Math.cos(o) * .4); cam.position.copy(p1); cam.up.set(0, 1, 0); cam.lookAt(G.x, .3, -.4); cam.position.lerpVectors(p0, p1, cb); cam.quaternion.slerpQuaternions(q0, cam.quaternion, cb); }
   if (window.dev?.free) { const F = window.dev.free; cam.position.set(F[0], F[1], F[2]); cam.rotation.set(F[3], F[4], 0, 'YXZ'); fov = F[5]; b.visible = false; } else b.visible = true;
