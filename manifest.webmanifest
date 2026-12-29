@@ -1,0 +1,37 @@
+{
+ "name": "Afterdark Highway",
+ "short_name": "Afterdark",
+ "description": "A 3D motorcycle game for phones. Ride a wet Tokyo expressway or the Oaxaca coast, weave through traffic from the rider's seat with drag or tilt steering, earn coins from near misses, then buy bikes, parts, paint and upgrades. Endless highway traffic racer with motion blur, reflections and a garage.",
+ "id": "./",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "display_override": [
+  "fullscreen",
+  "standalone"
+ ],
+ "orientation": "landscape",
+ "background_color": "#07090c",
+ "theme_color": "#07090c",
+ "categories": [
+  "games"
+ ],
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

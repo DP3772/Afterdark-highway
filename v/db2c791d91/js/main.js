@@ -1,0 +1,156 @@
+import * as T from 'three';
+import { U, LOOP, uber, scatter, Geo } from './core.js';
+import { Pipeline } from './post.js';
+import { MAPS, LIST, loadMap, LANES, HALF, makeRoad, makeDome, makeRain, bakeSky } from './maps.js';
+import { TYPES } from './vehicles.js';
+import { BIKES, drawDash } from './bikes.js';
+import { buildBike } from './bikemodel.js';
+import { S, save, connect, stats, cfgOf, level } from './save.js';
+import { startAudio, sound, whoosh, thud, ping } from './audio.js';
+import { initUI, ui } from './ui.js';
+import { layout, size, pt } from './screen.js';
+import { tilt, useTilt, startTilt } from './tilt.js';
+
+const $ = i => document.getElementById(i), cv = $('gl'), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), mix = (a, b, t) => a + (b - a) * t;
+let R; try { R = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' }); } catch { $('load').textContent = 'This phone or browser could not start 3D graphics.'; throw 0; }
+R.info.autoReset = true; R.toneMapping = T.NoToneMapping; R.outputColorSpace = T.LinearSRGBColorSpace; R.debug.checkShaderErrors = location.hostname === 'localhost';
+const P = new Pipeline(R), scene = new T.Scene(), root = new T.Group(), cam = new T.PerspectiveCamera(70, 1, .06, 1700); scene.add(root);
+const hemi = new T.HemisphereLight(), sun = new T.DirectionalLight(), head = new T.SpotLight(0xfff0dc, 260, 70, .42, .8, 1.6); [hemi, sun, head].forEach(l => l.layers.enableAll()); scene.add(hemi, sun, sun.target, head, head.target);
+const road = makeRoad(), rain = makeRain(); root.add(road, rain);
+
+// ---------- world ----------
+let map, world, dome, sky, bike, pools = [];
+function setMap(id) {
+  map = MAPS[id]; const u = road.material.uniforms, C = (t, a) => t.setRGB(...a);
+  if (world) { root.remove(world, dome); world.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); sky.dispose(); pools.forEach(p => { root.remove(p.m); p.m.geometry.dispose(); }); }
+  world = map.build(); sky = bakeSky(R, map.sky); dome = makeDome(sky.texture, map.low); root.add(world, dome);
+  C(U.uFog.value, map.fog); U.uFogD.value = map.fogD; U.uLamp.value.set(...map.lamp); U.uLampP.value.set(...map.lampP); U.uSun.value.set(...map.sun).normalize(); C(U.uSunC.value, map.sunC);
+  u.wet.value = map.wet; u.rain.value = map.rain; C(u.amb.value, map.amb); C(u.line.value, map.line2); C(u.base.value, map.base); u.beam.value = map.beam; rain.visible = !!map.rain;
+  scene.fog = new T.FogExp2(new T.Color().setRGB(...map.fog), map.fogD); hemi.color.set(map.hemi[0]); hemi.groundColor.set(map.hemi[1]); hemi.intensity = map.hemi[2];
+  sun.color.setRGB(...map.sunC); sun.intensity = map.night ? 0 : 1.5; sun.position.copy(U.uSun.value).multiplyScalar(50); head.intensity = map.night ? 260 : 0;
+  // reflections on paint and chrome come from this map's own sky
+  const es = new T.Scene(), ed = makeDome(sky.texture, map.low); es.add(ed); if (map.night) for (const [x, y, z, w, c, k] of [[-9, 7, -8, 1, 0xff9a48, 14], [9, 7, 6, 1, 0xff9a48, 14], [-12, 5, 4, .4, 0x18c8f0, 12], [12, 5, -5, .4, 0xff2f66, 12]]) { const o = new T.Mesh(new T.BoxGeometry(w, w, 14), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) })); o.position.set(x, y, z); es.add(o); }
+  const pm = new T.PMREMGenerator(R), e = pm.fromScene(es, .02, .1, 2000); scene.environment?.dispose(); scene.environment = e.texture; scene.environmentIntensity = map.env; pm.dispose();
+  // traffic pools
+  const kinds = [...new Set(map.traffic)]; pools = kinds.map(k => { const g = TYPES[k].g(), n = 5, m = scatter(g, uber({ env: 1.2 }), Array.from({ length: n }, () => ({ s: 0 }))); m.instanceMatrix.setUsage(T.DynamicDrawUsage); g.attributes.iC.setUsage(T.DynamicDrawUsage); m.count = 0; root.add(m); return { k, m }; });
+  cars.length = 0;
+}
+let blob; function setBike() { if (bike) { root.remove(bike.g); bike.g.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose?.(); }); } bike = buildBike(S.cur, cfgOf()); root.add(bike.g); st = stats(); dashT = 0; }
+
+// ---------- state ----------
+const cars = [], G = { mode: 'menu', x: 1.75, v: 0, vx: 0, lean: 0, s: 40, dist: 0, steer: 0, brake: 0, boost: 0, nitro: 1, coins: 0, miss: 0, combo: 0, comboT: 0, life: 0, t: 0, cx: 0, cy: 0, head: 0, seg: 0, tc: 0, ty: 0, shake: 0, safe: 0, fade: 0, slow: 1, crashT: 0, gear: 1, rpm: .2, top: 0, orbit: 2.45, tilt: 0, el: .19, wh: 0, whT: 0, whDist: 0, seat: 0 };
+let st = stats(), dashT = 0, carId = 0;
+function spawn(z, lane = Math.floor(Math.random() * 4)) {
+  const k = map.traffic[Math.floor(Math.random() * map.traffic.length)], t = TYPES[k]; if (cars.some(c => c.lane === lane && Math.abs(c.z - z) < c.t.hl + t.hl + 9)) return;
+  // always leave a way through
+  const same = new Set(cars.filter(c => Math.abs(c.z - z) < 20).map(c => c.lane)); if (same.size >= 3) return;
+  if (cars.filter(c => c.k === k).length >= 5) return; const big = t.hl > 4, base = [27, 24, 21, 18][lane] * (big ? .82 : 1);
+  cars.push({ id: carId++, k, t, lane, x: LANES[lane], z, v: base * (.88 + Math.random() * .22), v0: base, c: k === 'taxi' ? [0xf2f2ee, 0x101114, 0xd8a017][carId % 3] : map.paint[Math.floor(Math.random() * map.paint.length)], seen: 0, lc: 0, r: 0 });
+}
+function begin() { startAudio(); if (S.tilt === 1 && !useTilt()) startTilt().then(ok => { if (!ok) ui.toast('Tilt is not available here. Drag to steer.'); }); Object.assign(G, { mode: 'ride', x: 1.75, v: 22, vx: 0, lean: 0, dist: 0, nitro: 1, coins: 0, miss: 0, combo: 0, comboT: 0, t: 0, safe: 0, slow: 1, crashT: 0, shake: 0, top: 0, bestCombo: 0, fade: 0, wh: 0, whT: 0, whDist: 0, seat: 0 }); st = stats(); G.life = st.life; cars.length = 0; for (let i = 0; i < 5; i++) spawn(-130 - i * 85); ui.mode('ride'); }
+function menu() { G.wh = G.whT = G.whDist = 0; inp.wheel = 0; G.mode = 'menu'; G.v = 0; G.vx = G.lean = 0; G.x = 1.75; G.slow = 1; G.fade = 0; cars.length = 0; ui.mode('menu'); }
+function finish() {
+  const km = G.dist / 1000, base = Math.round(km * 95), xp = Math.round(km * 130 + G.miss * 9), was = level(), rec = km > (S.best[S.map] || 0); if (rec) S.best[S.map] = +km.toFixed(2);
+  const got = base + G.coins; S.coins += got; S.xp += xp; save(); G.mode = 'over'; ui.over({ km, base, bonus: G.coins, miss: G.miss, top: G.top, got, xp, rec, up: level() > was ? level() : 0 });
+}
+const inp = { l: 0, r: 0, drag: 0, brake: 0, boost: 0, wheel: 0 };
+
+function update(dt) {
+  const D = dt * G.slow, B = BIKES[S.cur], ev = B.dash === 'holo'; G.t += D;
+  if (G.mode === 'ride') {
+    const top = st.top / 3.6, k = inp.boost && G.nitro > 0 ? 1 : 0; G.boost += (k - G.boost) * Math.min(1, dt * 6); if (k) G.nitro = Math.max(0, G.nitro - D / (2.6 * st.tank)); else G.nitro = Math.min(1, G.nitro + D * .022);
+    G.brake += ((inp.brake ? 1 : 0) - G.brake) * Math.min(1, dt * 9); const lim = top + G.boost * st.kick / 3.6;
+    let a = st.acc * (1 - (G.v / lim) ** 2) * (G.v > lim ? 3 : 1) + G.boost * 9 * Math.max(0, 1 - G.v / lim); if (inp.brake) a = -st.brake; if (G.shift > 0) { G.shift -= D; a *= .25; }
+    G.v = Math.max(9, G.v + a * D);
+    // wheelie: hold to lift the front, it creeps higher the longer it is held; past the balance point it loops out
+    if (inp.wheel) G.whT += D; else G.whT = Math.max(0, G.whT - D * 1.5);
+    const wT = inp.wheel ? .36 + Math.max(0, G.whT - 2.2) * .16 + G.boost * .08 : 0, wR = inp.wheel ? 2.3 * (st.acc / 9) ** .5 * (1.15 - .5 * Math.min(1, G.v / 80)) : inp.brake ? 7 : 3.4, was = G.wh;
+    G.wh += (wT - G.wh) * Math.min(1, D * wR); if (G.wh > .12) G.whDist += G.v * D;
+    if (G.wh > .74) { G.mode = 'crash'; G.crashT = 0; G.shake = 1.6; G.vx = (G.steer || .3) * 3; G.dir = Math.sign(G.vx) || 1; G.v *= .5; thud(); ui.toast('Looped it'); ui.mode('crash'); inp.wheel = 0; }
+    else if (was > .1 && G.wh <= .1) { if (G.whDist > 15) { if (Math.abs(G.steer) > .55 || Math.abs(G.vx) > 3.2) { G.shake = 1; G.v *= .88; ui.toast('Crooked landing'); } else { const pt = Math.round(G.whDist * .12); G.coins += pt; ping(520); ui.miss(pt, 0, 0, `Wheelie ${Math.round(G.whDist)} m`); } } G.whDist = 0; }
+    const tl = useTilt() ? tilt.value : 0, want = clamp(inp.drag + (inp.r - inp.l) + tl, -1, 1); G.steer += (want - G.steer) * Math.min(1, dt * (inp.drag || tl ? 13 : 8));
+    const vmax = (st.grip + 2.4) * (.55 + .45 * Math.min(1, G.v / 40)) * (1 - .65 * Math.min(1, G.wh / .3)); G.vx += (G.steer * vmax - G.vx) * Math.min(1, D * (3.4 + st.grip * .42));
+    const pull = -G.cx * G.v * G.v * .85 * (1 - st.hold) * (map.wet > .5 ? 1.1 : 1); G.x += (G.vx + pull) * D;
+    const wall = HALF - .72; if (Math.abs(G.x) > wall) { G.x = clamp(G.x, -wall, wall); if (Math.abs(G.vx) > 1) { G.shake = Math.max(G.shake, .5); } G.vx *= .2; G.v = Math.max(9, G.v - G.v * .55 * D); G.combo = 0; }
+    G.dist += G.v * D; G.top = Math.max(G.top, G.v * 3.6); if (G.safe > 0) G.safe -= D;
+    // gearbox
+    const n = B.gears, tr = clamp(G.v / top, 0, 1.1); if (ev) { G.gear = 'D'; G.rpm = clamp(tr * .92 + G.boost * .08, 0, 1); } else { let g = 1; while (g < n && tr > (g / n) ** .82) g++; if (g > G.gear) G.shift = .12; G.gear = g; const lo = ((g - 1) / n) ** .82 * .62, hi = (g / n) ** .82; G.rpm += (clamp(.3 + .7 * (tr - lo) / (hi - lo), .2, 1) - G.rpm) * Math.min(1, dt * 9); }
+    if (G.comboT > 0) { G.comboT -= D; if (G.comboT <= 0) G.combo = 0; }
+  } else if (G.mode === 'crash') { G.crashT += dt; G.slow = mix(G.slow, .16, Math.min(1, dt * 5)); G.v *= Math.exp(-D * 1.6); G.x += G.vx * D; G.tilt = Math.min(1, G.tilt + dt * .9); G.rpm = .15; G.boost *= .9; if (G.crashT > 1.7) finish(); }
+  else if (G.mode === 'over') { G.v *= Math.exp(-dt * 1.4); G.slow = mix(G.slow, .6, dt); }
+  else { G.v = 0; G.rpm = .18; G.gear = ev ? 'P' : 1; G.boost = 0; }
+  if (G.mode !== 'crash' && G.mode !== 'over') G.tilt *= Math.exp(-dt * 6);
+  if (G.mode !== 'ride') G.wh *= Math.exp(-dt * 5);
+  // bends and rises
+  const v = G.v; if ((G.seg -= v * D) < 0) { G.seg = 260 + Math.random() * 420; const c = (Math.random() * 2 - 1); G.tc = Math.sign(c) * Math.abs(c) ** .7 * .00036; G.ty = (Math.random() * 2 - 1) * .00007; }
+  if (G.mode === 'menu') { G.tc = .00012; G.ty = 0; } const e = Math.min(1, D * .42); G.cx += (G.tc - G.cx) * e; G.cy += (G.ty - G.cy) * e; G.head += G.cx * 2 * v * D; G.head *= Math.exp(-D * .12);
+  G.s = (G.s + v * D) % LOOP; G.shake *= Math.exp(-dt * 4);
+  // traffic
+  const dens = G.mode === 'menu' ? 7 : 6 + Math.min(15, G.dist / 420); if (cars.length < dens && Math.random() < dt * 5) G.mode === 'menu' ? spawn(60) : spawn(-420 - Math.random() * 200);
+  for (let i = cars.length - 1; i >= 0; i--) {
+    const c = cars[i]; let lead = null; for (const o of cars) if (o !== c && o.lane === c.lane && o.z < c.z && (!lead || o.z > lead.z)) lead = o; const gap = lead ? c.z - lead.z - c.t.hl - lead.t.hl : 99; c.v += ((gap < 14 ? Math.min(c.v0, lead.v * .94) : c.v0) - c.v) * Math.min(1, D);
+    if (!c.lc && G.mode === 'ride' && c.z < -70 && G.dist > 1200 && Math.random() < D * .05) { const L = c.lane + (Math.random() < .5 ? 1 : -1); if (L >= 0 && L < 4 && !cars.some(o => o !== c && o.lane === L && Math.abs(o.z - c.z) < 16)) { c.lane = L; c.lc = 1; } }
+    const dx = LANES[c.lane] - c.x, sp = clamp(dx * 1.2, -1.5, 1.5); c.x += sp * D; c.r = -sp / Math.max(8, c.v) * 1.1; if (Math.abs(dx) < .04) c.lc = 0; c.z += (v - c.v) * D;
+    if (c.z > 42 && v > c.v || c.z < -900 || (G.mode === 'menu' && c.z < -500)) { cars.splice(i, 1); continue; }
+    if (G.mode !== 'ride') continue; const gapX = Math.abs(c.x - G.x) - c.t.hw - .36, gapZ = Math.abs(c.z) - c.t.hl - 1.0;
+    if (gapX < 0 && gapZ < 0 && G.safe <= 0) { if (G.life > 0) { G.life--; G.safe = 2; G.shake = 1.2; G.v *= .6; thud(); ui.toast('Crash bars used'); G.combo = 0; continue; }
+      G.mode = 'crash'; G.crashT = 0; G.shake = 1.6; G.vx = (G.x > c.x ? 1 : -1) * 3; G.dir = Math.sign(G.vx); G.v *= .45; thud(); ui.mode('crash'); }
+    else if (!c.seen && c.z > 0 && v > c.v + 3) { c.seen = 1; if (gapX < 2.2) whoosh(c.x > G.x ? .8 : -.8, .45); if (gapX < 1.15) { G.miss++; G.combo++; G.bestCombo = Math.max(G.bestCombo || 0, G.combo); G.comboT = 3.4; const pt = Math.round((gapX < .5 ? 9 : 5) * Math.min(6, 1 + (G.combo - 1) * .5) * (v * 3.6 > 200 ? 1.5 : 1)); G.coins += pt; G.nitro = Math.min(1, G.nitro + .09 * st.fill); ping(660 + Math.min(12, G.combo) * 70); ui.miss(pt, G.combo, gapX < .5); } }
+  }
+}
+
+// ---------- draw ----------
+const m4 = new T.Matrix4(), q = new T.Quaternion(), eu = new T.Euler(), one = new T.Vector3(1, 1, 1), v3 = new T.Vector3(), col = new T.Color(), vp = new T.Vector2(.5, .5); let fov = 70, run = 0, asp = 1;
+function draw(dt, now) {
+  const D = dt * G.slow, seat = G.mode === 'menu' && G.seat, inMenu = G.mode === 'menu' && !seat, third = inMenu;
+  U.uBend.value.set(G.cx, G.cy, G.s, 1); U.uTime.value = now % 600; U.uSpeed.value = G.v; run = (run + G.v * D) % 3400; rain.material.uniforms.run.value = run; rain.material.uniforms.px.value = G.x;
+  dome.rotation.y = G.head; U.uSun.value.set(...map.sun).normalize().applyAxisAngle(v3.set(0, 1, 0), G.head); sun.position.copy(U.uSun.value).multiplyScalar(60);
+  // lean follows sideways speed, then the bend
+  const tl = clamp(-G.vx * .062 - G.cx * G.v * G.v * .02, -.62, .62); G.lean += (tl - G.lean) * Math.min(1, dt * 8); const fall = G.tilt * (G.dir || 1) * -1.15;
+  const b = bike.g; b.position.set(G.x, 0, 0); const buzz = Math.sin(now * 61) * .0009 * G.rpm + (Math.random() - .5) * .0016 * Math.min(1, G.v / 60); b.position.y = buzz; const th = G.wh, RZ = .7; b.rotation.set(th, inMenu || seat ? 0 : -G.vx / Math.max(18, G.v) * .8, G.lean + fall, 'YXZ'); b.position.y += RZ * Math.sin(th); b.position.z = RZ * (1 - Math.cos(th)); if (inMenu) b.rotation.z = .1; if (seat) b.rotation.z = 0; bike.steer.rotation.set(0, 0, 0); bike.steer.rotation.y = inMenu ? .3 : -G.steer * .05; bike.spin.forEach(w => w.rotation.x -= G.v * D / .305); bike.arms.visible = !inMenu; if (bike.holo) bike.holo.mesh.visible = !third;
+  // traffic instances
+  const n = {}; pools.forEach(p => p.m.count = 0); const near = [];
+  for (const c of cars) { const p = pools.find(p => p.k === c.k), i = p.m.count++; m4.compose(v3.set(c.x, Math.sin(now * 9 + c.id) * .006, c.z), q.setFromEuler(eu.set(0, c.r, 0)), one); p.m.setMatrixAt(i, m4); col.set(c.c).toArray(p.m.geometry.attributes.iC.array, i * 3); near.push(c); }
+  pools.forEach(p => { p.m.instanceMatrix.needsUpdate = true; p.m.geometry.attributes.iC.needsUpdate = true; p.m.visible = p.m.count > 0; });
+  near.sort((a, b) => Math.abs(a.z) - Math.abs(b.z)); const cu = road.material.uniforms.cars.value; for (let i = 0; i < 12; i++) { const c = near[i - 1]; i === 0 ? cu[0].set(G.x, 0, .16, .85) : c ? cu[i].set(c.x, c.z, c.t.hw - .15, c.t.hl - .1) : cu[i].set(0, 900, .1, .1); } road.material.uniforms.px.value = G.x;
+  // camera
+  const kv = clamp(G.v / 95, 0, 1), sh = G.shake * .05, sx = (Math.random() - .5) * sh + Math.sin(now * 23) * .0012 * kv * 2.6 + Math.sin(now * 71) * .0005 * kv * kv, sy = (Math.random() - .5) * sh + Math.sin(now * 31) * .0016 * kv * 2.6 + Math.sin(now * 89) * .0006 * kv * kv;
+  if (inMenu) { const a = G.orbit + Math.sin(now * .17) * .05, r = G.studio ? 2.75 : asp < 1 ? 4.5 : 4.1, e = G.el; cam.position.set(G.x + Math.sin(a) * r * Math.cos(e), .62 + Math.sin(e) * r, Math.cos(a) * r * Math.cos(e)); cam.rotation.set(0, 0, 0); cam.up.set(0, 1, 0); cam.lookAt(G.x + (asp > 1.1 && !G.studio ? 1.05 * Math.cos(a) : 0), asp < 1 ? -.02 : .55, asp > 1.1 && !G.studio ? -1.05 * Math.sin(a) : 0); fov += (44 - fov) * Math.min(1, dt * 7); }
+  else { const E = bike.eye, l = G.lean * .62; const c = Math.cos(G.lean), s = Math.sin(G.lean); const ct = Math.cos(th), st2 = Math.sin(th), rz = E[1] - RZ; cam.position.set(G.x - s * E[0] * .8 + sx, E[0] * (.25 + c * .75) + sy - G.tilt * .75 - G.brake * .025 + E[0] * (ct - 1) - rz * st2, E[1] + G.boost * .05 - G.brake * .04 + E[0] * st2 + rz * (ct - 1)); cam.rotation.set(E[2] - G.brake * .035 + G.boost * .012 + th * .8, 0, l + fall * .55, 'YXZ'); fov += (60 + kv * 13 + G.boost * 9 - fov) * Math.min(1, dt * 5); }
+  if (window.dev?.free) { const F = window.dev.free; cam.position.set(F[0], F[1], F[2]); cam.rotation.set(F[3], F[4], 0, 'YXZ'); fov = F[5]; b.visible = false; } else b.visible = true;
+  // fov is set across the shorter need: portrait phones keep a usable width
+  const hf = Math.tan(fov * Math.PI / 360); cam.fov = 2 * Math.atan(asp < 1 ? Math.max(hf * (inMenu ? 1 : 1.0), hf * (inMenu ? .62 : .82) / asp) : hf * (inMenu ? .8 : .86)) * 180 / Math.PI; cam.near = third ? .2 : .05; cam.aspect = asp; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  if (map.night) { head.position.set(G.x, .95, -1); head.target.position.set(G.x, .2, -26); head.target.updateMatrixWorld(); }
+  v3.set(cam.position.x + G.cx * 3600, cam.position.y + G.cy * 3600 - .3, -60).project(cam); vp.set(v3.x * .5 + .5, v3.y * .5 + .5);
+  dashT -= dt; if (dashT <= 0) { dashT = .045; const d = new Date(); drawDash(bike, { kmh: G.v * 3.6, rpm: G.rpm, gear: G.gear, nitro: G.nitro, km: G.dist / 1000, lean: G.lean, brake: inp.brake ? 1 : 0, boost: G.boost, steer: G.steer, night: map.night, t: now, clock: String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }); }
+  P.render(scene, cam, { root, road, bikeInMirror: third, dz: inMenu ? 0 : G.v * G.slow * (.024 + G.boost * .014), zb: inMenu ? 0 : kv * kv * .05 + G.boost * .045, sk: inMenu ? 0 : clamp((kv - .4) / .6, 0, 1) * .9 + G.boost * .7, vp, map, time: now, ca: .004 + kv * .008 + G.boost * .03, fade: G.mode === 'over' ? .5 : 1, sat: G.mode === 'crash' || G.mode === 'over' ? Math.max(.25, 1 - G.crashT * .5) : 1 });
+}
+
+// ---------- loop, with automatic resolution ----------
+// Graphics choice in Settings: Sharp (default), Balanced, Battery saver. Each has a start, a lowest and a highest
+// render scale; the game only goes lower when frames stay slow for a few seconds, and never below the lowest.
+const GFX = [{ start: 2, floor: 1.5, cap: 2 }, { start: 1.5, floor: 1, cap: 1.5 }, { start: 1.1, floor: .75, cap: 1.25 }];
+let last = 0, paused = false, pr = 1, slowT = 0, ft = 16, cap = 2, floor = 1, slowN = 0, settle = 0;
+const gfx = () => { const d = devicePixelRatio || 1, g = GFX[S.gfx] || GFX[0]; return { start: Math.min(d, g.start), floor: Math.min(d, g.floor), cap: Math.min(d, g.cap) }; };
+function resize() { layout(); const [w, h] = size(); if (!w || !h) return; asp = w / h; const g = gfx(); cap = g.cap; floor = g.floor; pr = clamp(pr, floor, cap); settle = 2.5; P.size(w, h, pr); }
+function regfx() { pr = gfx().start; G.capped = 0; G.tries = 0; slowN = 0; ft = 16; resize(); }
+function frame(ms) {
+  requestAnimationFrame(frame); const dt = Math.min(.05, (ms - last) / 1000 || .016), raw = ms - last; last = ms; if (paused || document.hidden) return;
+  ft += (Math.min(80, raw) - ft) * .05; slowT += dt; settle -= dt; if (slowT > 1.6) { slowT = 0; slowN = ft > 20.5 && settle < 0 ? slowN + 1 : 0; if (slowN > 1 && pr > floor) { slowN = 0; pr = Math.max(floor, pr * .9); resize(); } else if (ft < 17.2 && pr < cap && !G.capped) { const was = pr; pr = Math.min(cap, pr * 1.08); G.tries = (G.tries || 0) + (was < cap ? 1 : 0); if (G.tries > 14) G.capped = 1; resize(); } }
+  update(dt); draw(dt, ms / 1000); ui.tick(G, st);
+  sound({ on: S.sound && G.mode !== 'menu', rpm: G.rpm, thr: inp.brake ? 0 : 1, kmh: G.v * 3.6 * G.slow, ev: BIKES[S.cur].dash === 'holo', rain: map.rain, boost: G.boost });
+}
+function controls() {
+  let id = null, x0 = 0; const z = $('steer');
+  z.addEventListener('pointerdown', e => { const [px] = pt(e); if (G.mode === 'menu') { id = e.pointerId; x0 = px; G.o0 = G.orbit; z.setPointerCapture(id); return; } if (id !== null) return; id = e.pointerId; x0 = px; z.setPointerCapture(id); if (S.tilt === 2) { inp.drag = px < size()[0] / 2 ? -.9 : .9; ui.stick(inp.drag); } });
+  z.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const [px] = pt(e), d = px - x0; if (G.mode === 'menu') { G.orbit = G.o0 - d * .008; return; } if (S.tilt === 2) { inp.drag = px < size()[0] / 2 ? -.9 : .9; ui.stick(inp.drag); return; } const r = Math.min(62, size()[0] * .16); inp.drag = clamp(d / r, -1, 1); if (Math.abs(d) > r) x0 = px - Math.sign(d) * r; ui.stick(inp.drag); });
+  const up = e => { if (e.pointerId === id) { id = null; inp.drag = 0; ui.stick(0); } }; z.addEventListener('pointerup', up); z.addEventListener('pointercancel', up);
+  for (const k of ['brake', 'boost', 'wheel']) { const b = $('b-' + k); b.addEventListener('pointerdown', e => { b.setPointerCapture(e.pointerId); inp[k] = 1; b.classList.add('on'); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => { inp[k] = 0; b.classList.remove('on'); }); }
+  const key = (e, d) => { const k = { ArrowLeft: 'l', a: 'l', ArrowRight: 'r', d: 'r', ArrowDown: 'brake', s: 'brake', ArrowUp: 'wheel', w: 'wheel', ' ': 'boost', Shift: 'boost' }[e.key]; if (k && G.mode === 'ride') { inp[k] = d; e.preventDefault(); } if (d && e.key === 'Escape' && G.mode === 'ride') ui.pause(!paused); };
+  addEventListener('keydown', e => key(e, 1)); addEventListener('keyup', e => key(e, 0)); document.addEventListener('visibilitychange', () => { if (document.hidden) { inp.l = inp.r = inp.brake = inp.boost = inp.drag = inp.wheel = 0; if (G.mode === 'ride') ui.pause(true); } }); document.addEventListener('contextmenu', e => e.preventDefault());
+}
+export const game = { begin, menu, setBike, setMap: async id => { $('load').hidden = false; try { await loadMap(id); await new Promise(r => setTimeout(r, 30)); setMap(id); } catch { ui.toast('That map could not load. Try again.'); } $('load').hidden = true; }, setPaused: p => { paused = p; if (p) sound({ on: 0, rpm: 0, thr: 0, kmh: 0, rain: 0, boost: 0 }); }, G, inp, preview: c => { bike && root.remove(bike.g); bike = buildBike(c.id, c); root.add(bike.g); dashT = 0; }, seat: on => { G.seat = on ? 1 : 0; } };
+setTimeout(async () => {
+  if (!LIST.some(m => m.id === S.map)) S.map = 'tokyo'; try { await loadMap(S.map); } catch { S.map = 'tokyo'; await loadMap('tokyo'); } pr = gfx().start; setMap(S.map); setBike(); resize(); addEventListener('resize', resize); addEventListener('gfx', regfx); controls(); initUI(game); menu(); $('load').hidden = true; requestAnimationFrame(t => { last = t; frame(t); }); connect(async () => { ui.refresh(); if (G.mode === 'menu') { if (!LIST.some(m => m.id === S.map)) S.map = 'tokyo'; await loadMap(S.map); setMap(S.map); setBike(); } });
+  if (location.hostname === 'localhost') window.dev = { R, scene, G, S, inp, update, draw, begin, setMap, setBike, cars, spawn, P, resize, pause: p => paused = p };
+}, 30);

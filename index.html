@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Afterdark Highway</title>
+<meta name="description" content="A 3D motorcycle game for phones. Ride a wet Tokyo expressway or the Oaxaca coast, weave through traffic from the rider's seat with drag or tilt steering, earn coins from near misses, then buy bikes, parts, paint and upgrades. Endless highway traffic racer with motion blur, reflections and a garage.">
+<meta name="theme-color" content="#07090c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32"><link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Afterdark"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>if(navigator.standalone||matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches)document.documentElement.classList.add('app')</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="v/db2c791d91/style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three-0.187.0/three.module.js"}}</script>
+<link rel="modulepreload" href="vendor/three-0.187.0/three.module.js"><link rel="modulepreload" href="vendor/three-0.187.0/three.core.js"><link rel="modulepreload" href="v/db2c791d91/js/audio.js"><link rel="modulepreload" href="v/db2c791d91/js/bikemodel.js"><link rel="modulepreload" href="v/db2c791d91/js/bikes.js"><link rel="modulepreload" href="v/db2c791d91/js/core.js"><link rel="modulepreload" href="v/db2c791d91/js/main.js"><link rel="modulepreload" href="v/db2c791d91/js/maps.js"><link rel="modulepreload" href="v/db2c791d91/js/post.js"><link rel="modulepreload" href="v/db2c791d91/js/save.js"><link rel="modulepreload" href="v/db2c791d91/js/screen.js"><link rel="modulepreload" href="v/db2c791d91/js/tilt.js"><link rel="modulepreload" href="v/db2c791d91/js/town.js"><link rel="modulepreload" href="v/db2c791d91/js/ui.js"><link rel="modulepreload" href="v/db2c791d91/js/vehicles.js"><link rel="modulepreload" href="v/db2c791d91/js/savecode.js"><link rel="modulepreload" href="v/db2c791d91/js/web.js">
+</head><body data-mode="load">
+<canvas id="gl"></canvas><div id="steer"></div>
+<div id="load">Warming the tyres</div>
+<header id="top"><h1>Afterdark Highway</h1><div class="wal"><span id="lvl">Level 1</span><i class="xp"><b id="xpb"></b></i><strong><i class="coin"></i><span id="coins">0</span></strong><div class="tb"><button class="b-full" aria-label="Full screen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="fi" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path class="fo" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="b-set">Settings</button></div></div></header>
+<section id="sheet"><nav id="tabs" role="tablist"><button role="tab" data-t="bikes">Bikes</button><button role="tab" data-t="parts">Parts</button><button role="tab" data-t="tune">Upgrades</button><button role="tab" data-t="maps">Maps</button></nav><div id="panel"></div></section>
+<button id="go">Ride</button>
+<div id="seatbar" hidden><span id="seatmsg">From the seat</span><button id="seatback" class="alt">Back to garage</button><button id="seatbuy" class="act" hidden>Buy</button></div>
+<div id="hud"><div class="nums"><div><b id="km">0.0</b> km</div><div><i class="coin"></i><b id="run">0</b></div><div id="life" hidden>Crash bars ready</div></div><div class="hb"><button class="b-full" aria-label="Full screen"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path class="fi" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path class="fo" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="b-pause">Settings</button></div>
+<div id="miss" hidden></div><div id="hint" hidden>Drag to steer. The throttle is automatic. Pass close to cars for coins and boost.</div>
+<div id="stick"><i id="knob"></i></div><button id="b-wheel"><span>Wheelie</span></button><div id="whl" hidden></div><div class="ped"><button id="b-brake">Brake</button><button id="b-boost"><i id="nb"></i><span>Boost</span></button></div></div>
+<div class="box" id="pausebox" hidden><div><h2>Paused</h2><button id="resume">Keep riding</button><button id="p-set" class="alt">Settings</button><button id="quit" class="alt">Garage</button></div></div>
+<div class="box" id="overbox" hidden><div><div id="over"></div><button id="again">Ride again</button><button id="garage" class="alt">Garage</button></div></div>
+<div class="box" id="setbox" hidden><div><h2>Settings</h2>
+<div class="row"><span>Steering</span><div class="seg"><button data-set="tilt:0">Drag</button><button data-set="tilt:2">Sides</button><button data-set="tilt:1">Tilt</button></div></div>
+<div id="tiltset" hidden><div class="row"><span>Tilt sensitivity</span><div class="seg"><button data-set="sens:0">Low</button><button data-set="sens:1">Medium</button><button data-set="sens:2">High</button></div></div><button id="levelb" class="alt">Set level</button></div>
+<p id="tiltmsg" role="status"></p>
+<div class="row"><span>Graphics</span><div class="seg"><button data-set="gfx:0">Sharp</button><button data-set="gfx:1">Balanced</button><button data-set="gfx:2">Battery saver</button></div></div><div class="row"><span>Hold the phone sideways</span><div class="seg"><button data-set="side:1">Turn left</button><button data-set="side:2">Turn right</button><button data-set="side:0">Off</button></div></div>
+<div class="row"><span>Sound</span><div class="seg"><button data-set="sound:0">Off</button><button data-set="sound:1">On</button></div></div>
+<button id="setdone">Done</button><button id="endrun" class="alt" hidden>End run</button></div></div>
+<div id="toast" role="status" hidden></div>
+<script>addEventListener('error',function(e){var l=document.getElementById('load');if(document.body.dataset.mode==='load'){l.hidden=false;l.textContent='The game could not load. Check your connection and reopen it.'}},true)</script>
+<script type="module" src="v/db2c791d91/js/main.js"></script>
+<script type="module" src="v/db2c791d91/js/web.js"></script>
+</body></html>
