@@ -153,6 +153,16 @@ html.land{--sw:min(380px,calc(var(--cw,100vw) * .42))}
 .admin-in{display:grid;grid-template-columns:1fr auto;gap:6px}.admin-in input{height:44px;border:0;border-radius:12px;background:rgba(255,255,255,.1);color:inherit;font:inherit;font-size:16px;padding:0 12px;letter-spacing:.3em;-webkit-text-security:disc;-webkit-user-select:text;user-select:text;touch-action:auto;min-width:0}
 .box .admin-in button{height:44px;padding:0 16px;background:rgba(255,255,255,.14);box-shadow:none;font-size:17px}#admin .seg+.seg{margin-top:6px}#admmsg{font-size:15px;color:var(--mut)}#admmsg:empty{display:none}
 
+
+html:not(.desk) .keys{display:none}
+html.desk [data-key]{position:relative}html.desk [data-key]::before{content:attr(data-key);position:absolute;right:4px;bottom:3px;font:600 10px/1 system-ui,sans-serif;letter-spacing:.02em;padding:2px 4px;border-radius:4px;background:rgba(0,0,0,.45);color:rgba(255,255,255,.85);pointer-events:none}
+html.desk #b-pause[data-key]::before{right:-4px;bottom:-6px}
+.keys{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(10px + var(--b));font:500 13px/1.3 system-ui,sans-serif;color:rgba(255,255,255,.8);background:rgba(0,0,0,.35);padding:6px 12px;border-radius:10px;white-space:nowrap;pointer-events:none;transition:opacity .6s}
+body:not([data-mode=ride]) .keys.ride,body:not([data-mode=menu]) .keys.menu{display:none}.keys.gone{opacity:0}
+.keys.menu{left:calc(18px + var(--l));transform:none}
+
+html.desk .row:has([data-set^="side:"]),html.desk .row:has([data-set^="tilt:"]),html.desk #tiltset{display:none}
+
 /* opened from the Home Screen: already full screen, so the button goes away, and the page takes the whole height */
 html.app,html.app.rot{height:100vh}
 html.app .b-full{display:none}

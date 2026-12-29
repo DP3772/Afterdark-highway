@@ -23,7 +23,7 @@ export function makeRoad() {
       float s=uBend.z-w.z, dist=length(vec2(w.x-px,w.z));
       vec2 p=vec2(w.x,s); vec4 a=texture2D(tA,p/6.), b=texture2D(tA,p.yx/vec2(40.,40.)+.31), m=texture2D(tA,vec2(p.x/24.,p.y/60.)); vec3 n=texture2D(tN,p/6.).rgb*2.-1.;
       float near=exp(-dist*.035);
-      vec3 col=base*(.55+.75*a.r)*(.6+.8*b.b); col*=1.-.75*a.g;                        // aggregate, wear, cracks
+      vec3 col=base*(.55+.75*a.r)*(.6+.8*b.b); col*=1.-.55*smoothstep(.15,.9,a.g);                        // aggregate, wear, cracks
       float lx=mod(w.x+7.,3.5)-1.75; float tyre=exp(-pow((abs(lx)-.78)/.3,2.)); col*=1.-.28*tyre*(.6+.8*m.b); // polished wheel tracks
       float sw=max(fwidth(s),1e-3); float patchy=step(.78,h2(floor(vec2(w.x/3.5+2.,s/24.)))); col*=1.-.3*patchy*(1.-.6*smoothstep(1.,6.,sw)); // softer far away, so cell edges don't flicker      // resurfaced sections
       float skid=smoothstep(.62,.75,m.r*.5+m.b*.6)*tyre; col*=1.-.45*skid;

@@ -70,7 +70,7 @@ export function uber(o = {}) {
         vO=aO; vL=position; vC=abs(aM.w-4.)<.5?aC*pc:aM.w>2.5?aC:(aM.w>1.5?uGlow*aC:(aM.w>.5?aC*pc:aC)); vM=aM; float bd=max(0.,-wP.z); vWP=wP.xyz-vec3(uBend.x*bd*bd,uBend.y*bd*bd,0.);`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vC; varying vec4 vM; varying float vO; varying vec3 vL; varying vec3 vWP; uniform vec4 uBend; uniform vec3 uMirH,uMirZ,uMirL; uniform float uMirC; uniform vec4 uMirCar[4]; uniform vec3 uMirCarC[4]; ${LAMP}
+        varying vec3 vC; varying vec4 vM; varying float vO; varying vec3 vL; varying vec3 vWP; uniform vec4 uBend; uniform vec3 uMirH,uMirZ,uMirL,uSun,uSunC; uniform float uMirC; uniform vec4 uMirCar[4]; uniform vec3 uMirCarC[4]; ${LAMP}
         float th(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float tn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(th(i),th(i+vec2(1,0)),f.x),mix(th(i+vec2(0,1)),th(i+vec2(1,1)),f.x),f.y);}`)
       .replace('#include <map_fragment>', `diffuseColor.rgb*=vC;
         if(vM.w>2.5&&vM.w<3.5){ // hillsides: rock, dry grass and scrub blended per pixel
@@ -85,6 +85,11 @@ export function uber(o = {}) {
         if(vM.w>4.5&&vM.w<5.5){ vec2 q=vec2(vWP.z-uBend.z,vWP.x); float a=th(floor(q*vec2(4.,3.))), b=tn(q*6.); diffuseColor.rgb*=.55+.6*a+.25*b; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.08,.055),smoothstep(.62,.9,tn(q*1.7)*.6+b*.4)*.6); }
         if(vM.w>5.5&&vM.w<6.5){ vec2 q=vec2((vWP.z-uBend.z+vWP.x)*9.,vWP.y*1.4); diffuseColor.rgb*=.5+.75*(tn(q*vec2(3.,1.))*.6+tn(q*vec2(9.,2.))*.4); }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vM.y;')
+      // haze: looking toward a low sun, the distance glows in the sun's colour (forward scattering), by day only
+      .replace('#include <fog_fragment>', `#ifdef USE_FOG
+        float fogFactor=1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth); vec3 vdir=normalize(vWP-cameraPosition); float sg=pow(max(dot(vdir,normalize(uSun)),0.),5.)*step(uLampP.z,0.);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor+uSunC*sg*.45,min(1.,fogFactor*(1.+sg*.6)));
+        #endif`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vM.z;')
       .replace('#include <emissivemap_fragment>', `
         diffuseColor.rgb*=mix(.55,1.,vO); vec3 upV=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; float L=lampAt(vWP,uBend.z);
@@ -286,9 +291,9 @@ export function asphalt(size = 1024) {
   const n1 = tileNoise(1, 6), n2 = tileNoise(2, 14), n3 = tileNoise(3, 40), n4 = tileNoise(4, 256), n5 = tileNoise(5, 4), n6 = tileNoise(6, 9), n7 = tileNoise(8, 90);
   const crack = new Float32Array(size * size);
   for (let k = 0; k < 16; k++) { // wandering cracks and sealed seams
-    let x = r() * size, y = r() * size, a = r() * 6.28; const len = 200 + r() * 700, w = k < 5 ? 3 : 1.1;
+    let x = r() * size, y = r() * size, a = r() * 6.28; const len = 200 + r() * 700, w0 = k < 5 ? 1.9 : .95, ph = r() * 6.28; // thinner, and each crack narrows and widens along its length
     for (let i = 0; i < len; i++) {
-      a += (r() - .5) * .5; x += Math.cos(a); y += Math.sin(a);
+      a += (r() - .5) * .5; x += Math.cos(a); y += Math.sin(a); const w = w0 * (.45 + .55 * Math.abs(Math.sin(i * .011 + ph)));
       for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
         const j = ((Math.floor(y) + dy + size * 4) % size) * size + (Math.floor(x) + dx + size * 4) % size;
         crack[j] = Math.max(crack[j], Math.min(1, Math.max(0, w - Math.hypot(dx, dy) + .6)));
