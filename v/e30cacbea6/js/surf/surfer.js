@@ -79,3 +79,5 @@ export class Surfer {
     }
   }
 }
+
+export { geo, VS as BODYVS };
