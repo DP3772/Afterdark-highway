@@ -13,6 +13,8 @@ export const U = {
   uFog: { value: new T.Color(0, 0, 0) },
   uFogD: { value: .003 },
   uSpeed: { value: 0 },
+  // what the rider's mirrors show by day (sky near the horizon, sky above, land beside the road) and whether lit city windows show at night
+  uMirH: { value: new T.Color(.75, .42, .42) }, uMirZ: { value: new T.Color(.14, .16, .38) }, uMirL: { value: new T.Color(.22, .15, .09) }, uMirC: { value: 1 },
 };
 
 export const BEND = `
@@ -63,7 +65,7 @@ export function uber(o = {}) {
         vO=aO; vL=position; vC=abs(aM.w-4.)<.5?aC*pc:aM.w>2.5?aC:(aM.w>1.5?uGlow*aC:(aM.w>.5?aC*pc:aC)); vM=aM; float bd=max(0.,-wP.z); vWP=wP.xyz-vec3(uBend.x*bd*bd,uBend.y*bd*bd,0.);`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vC; varying vec4 vM; varying float vO; varying vec3 vL; varying vec3 vWP; uniform vec4 uBend; ${LAMP}
+        varying vec3 vC; varying vec4 vM; varying float vO; varying vec3 vL; varying vec3 vWP; uniform vec4 uBend; uniform vec3 uMirH,uMirZ,uMirL; uniform float uMirC; ${LAMP}
         float th(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float tn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(th(i),th(i+vec2(1,0)),f.x),mix(th(i+vec2(0,1)),th(i+vec2(1,1)),f.x),f.y);}`)
       .replace('#include <map_fragment>', `diffuseColor.rgb*=vC;
         if(vM.w>2.5&&vM.w<3.5){ // hillsides: rock, dry grass and scrub blended per pixel
@@ -81,9 +83,9 @@ export function uber(o = {}) {
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vM.z;')
       .replace('#include <emissivemap_fragment>', `
         diffuseColor.rgb*=mix(.55,1.,vO); vec3 upV=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; float L=lampAt(vWP,uBend.z);
-        if(vM.w>6.5){ vec3 Vw=normalize(vWP-cameraPosition), Nw=normalize((vec4(normal,0.)*viewMatrix).xyz), Rw=reflect(Vw,Nw); Rw=normalize(vec3(Rw.x*.55,Rw.y+.29,Rw.z)); bool night=uLampP.z>0.; vec3 mc=night?mix(vec3(.05,.045,.06),vec3(.006,.009,.018),smoothstep(0.,.5,Rw.y)):mix(vec3(.75,.42,.42),vec3(.14,.16,.38),smoothstep(0.,.6,Rw.y));
-          float tw=(sign(Rw.x)*9.-vWP.x)/Rw.x; vec3 hw=vWP+Rw*tw; float td=Rw.y<0.?-vWP.y/Rw.y:1e5; if(td<tw){ vec3 h=vWP+Rw*td; float s=uBend.z-h.z; float ln=step(abs(abs(h.x)-7.15),.12)+step(abs(h.x-3.5*floor(h.x/3.5+.5)),.1)*step(abs(h.x),5.)*step(mod(s,20.),8.); vec3 rc=(night?vec3(.02):vec3(.13,.11,.11))+uLamp.rgb*lampAt(h,uBend.z)*.09; rc=mix(rc,rc*5.+vec3(.03),min(ln,1.)); mc=mix(mc,rc,exp(-td*.012)); }
-          else { float s=uBend.z-hw.z; vec3 wc=mc; if(night){ wc=hw.y<1.?vec3(.05,.035,.03):vec3(.012); wc+=step(3.,hw.y)*step(.68,th(floor(vec2(s*.35,hw.y*.32))))*vec3(1.,.75,.45)*.35*step(.3,fract(hw.y*.32)); wc+=vec3(1.,.55,.2)*3.*step(abs(hw.y-9.2),.35)*step(mod(s,40.),1.6); wc+=vec3(1.,.5,.1)*step(abs(hw.y-.72),.09)*step(mod(s,5.),.4); } else if(hw.y<7.&&vWP.x+Rw.x*tw<0.) wc=vec3(.22,.15,.09)*(.7+.6*tn(vec2(s,hw.y)*.6)); mc=mix(mc,wc,exp(-tw*.012)); }
+        if(vM.w>6.5){ vec3 Vw=normalize(vWP-cameraPosition), Nw=normalize((vec4(normal,0.)*viewMatrix).xyz), Rw=reflect(Vw,Nw); Rw=normalize(vec3(Rw.x*.55,Rw.y+.29,Rw.z)); bool night=uLampP.z>0.; vec3 mc=night?mix(vec3(.05,.045,.06),vec3(.006,.009,.018),smoothstep(0.,.5,Rw.y)):mix(uMirH,uMirZ,smoothstep(0.,.6,Rw.y));
+          float rx=abs(Rw.x)<1e-3?(Rw.x<0.?-1e-3:1e-3):Rw.x, tw=max(0.,(sign(rx)*9.-vWP.x)/rx); vec3 hw=vWP+Rw*tw; float td=Rw.y<0.?-vWP.y/Rw.y:1e5; if(td<tw){ vec3 h=vWP+Rw*td; float s=uBend.z-h.z; float ln=step(abs(abs(h.x)-7.15),.12)+step(abs(h.x-3.5*floor(h.x/3.5+.5)),.1)*step(abs(h.x),5.)*step(mod(s,20.),8.); vec3 rc=(night?vec3(.02):vec3(.13,.11,.11))+uLamp.rgb*lampAt(h,uBend.z)*.09; rc=mix(rc,rc*5.+vec3(.03),min(ln,1.)); mc=mix(mc,rc,exp(-td*.012)); }
+          else { float s=uBend.z-hw.z; vec3 wc=mc; if(night){ wc=hw.y<1.?vec3(.05,.035,.03):vec3(.012); } if(night&&uMirC>.5){ wc=hw.y<1.?vec3(.05,.035,.03):vec3(.012); wc+=step(3.,hw.y)*step(.68,th(floor(vec2(s*.35,hw.y*.32))))*vec3(1.,.75,.45)*.35*step(.3,fract(hw.y*.32)); wc+=vec3(1.,.55,.2)*3.*step(abs(hw.y-9.2),.35)*step(mod(s,40.),1.6); wc+=vec3(1.,.5,.1)*step(abs(hw.y-.72),.09)*step(mod(s,5.),.4); } else if(!night&&hw.y<7.&&vWP.x+Rw.x*tw<0.) wc=uMirL*(.7+.6*tn(vec2(s,hw.y)*.6)); mc=mix(mc,wc,exp(-tw*.012)); }
           diffuseColor.rgb=vec3(0.); float Fr=.05+.95*pow(1.-max(dot(-Vw,Nw),0.),5.); totalEmissiveRadiance+=vM.w>7.5?mc*(.07+.88*Fr)+vec3(.004,.005,.007):mc; } // 8: car glass, mostly dark from the front, mirror-like at a glance
         vec3 hv=normalize(upV+normalize(vViewPosition));
         totalEmissiveRadiance+=vC*vM.x*step(vM.w,2.5)
@@ -93,6 +95,7 @@ export function uber(o = {}) {
         #ifdef USE_CLEARCOAT
         material.clearcoat*=step(.5,vM.w)*step(vM.w,1.5);
         #endif`)
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb=min(max(gl_FragColor.rgb,vec3(0.)),vec3(2e3)); // keep within half-float range: bright highlights must not overflow')
       .replace('#include <aomap_fragment>', `reflectedLight.indirectDiffuse*=vO; reflectedLight.indirectSpecular*=mix(vO,1.,.12); reflectedLight.directDiffuse*=mix(.35,1.,vO); reflectedLight.directSpecular*=vO;
         #ifdef USE_CLEARCOAT
         clearcoatSpecularIndirect*=mix(vO,1.,.2);

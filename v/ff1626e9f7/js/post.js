@@ -14,16 +14,16 @@ export class Pipeline {
       float hh(float n){ return fract(sin(n)*43758.5453); }
       void main(){ float D=lin(texture2D(d,v).r); vec2 q=v-vp; float r=length(q*vec2(ar,1.)); vec2 k=q*min(dz/(D+dz),.34)+q*zb*smoothstep(.12,.75,r);
         // traffic is marked in alpha: cars move with the rider, so they get a little blur and the road doesn't smear through them
-        vec4 C0=texture2D(t,v); float cc=step(C0.a,.75); k*=mix(1.,.12,cc);
+        vec4 C0=texture2D(t,v); C0.rgb=max(min(C0.rgb,vec3(24.)),vec3(0.)); float cc=step(C0.a,.75); k*=mix(1.,.12,cc);
         float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))); vec3 c=min(C0.rgb,vec3(24.)); float w=1.;
-        for(int i=0;i<14;i++){ float a=(float(i)+j)/14.-.5; vec4 S=texture2D(t,v-k*a); float ww=1.-.92*abs(step(S.a,.75)-cc); c+=min(S.rgb,vec3(24.))*ww; w+=ww; }
+        for(int i=0;i<14;i++){ float a=(float(i)+j)/14.-.5; vec4 S=texture2D(t,v-k*a); float ww=1.-.92*abs(step(S.a,.75)-cc); c+=max(min(S.rgb,vec3(24.)),vec3(0.))*ww; w+=ww; }
         c/=w;
-        if(sk>0.){ float an=atan(q.y,q.x*ar)*28.6479, id=floor(an), fa=fract(an), h=hh(id*1.37+floor(time*.7+hh(id)*3.)*7.1);
+        if(sk>0.){ float an=atan(q.y,q.x*ar+(abs(q.x)+abs(q.y)<1e-5?1e-5:0.))*28.6479, id=floor(an), fa=fract(an), h=hh(id*1.37+floor(time*.7+hh(id)*3.)*7.1);
           float lane=step(.86,h), thin=1.-smoothstep(.04,.22,abs(fa-.5)), seg=fract(r*1.8-time*(2.4+h*3.)+h*9.), dash=smoothstep(0.,.08,seg)*smoothstep(.55,.25,seg);
           float lum=dot(c,vec3(.2126,.7152,.0722)); c+=mix(vec3(.9,.95,1.),c/(lum+.001)*.9,.35)*lane*thin*dash*smoothstep(.2,.8,r)*sk*(.25+.35*h)*(1.-.85*cc); }
         gl_FragColor=vec4(c,1.); }`, { t: { value: null }, d: { value: null }, vp: { value: new T.Vector2(.5, .5) }, nf: { value: new T.Vector2(.1, 1600) }, dz: { value: 0 }, zb: { value: 0 }, sk: { value: 0 }, time: { value: 0 }, ar: { value: 1 } });
     this.down = m(`varying vec2 v; uniform sampler2D t; uniform vec2 px; uniform float first;
-      vec3 g(vec2 o){ vec3 c=min(texture2D(t,v+o*px).rgb,vec3(18.)); if(first>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.55,1.6,l); } return c; }
+      vec3 g(vec2 o){ vec3 c=max(min(texture2D(t,v+o*px).rgb,vec3(18.)),vec3(0.)); if(first>.5){ float l=max(c.r,max(c.g,c.b)); c*=smoothstep(.55,1.6,l); } return c; }
       void main(){ gl_FragColor=vec4(g(vec2(0.))*.2+(g(vec2(-1.))+g(vec2(1.))+g(vec2(1.,-1.))+g(vec2(-1.,1.)))*.2,1.); }`, { t: { value: null }, px: { value: new T.Vector2() }, first: { value: 0 } });
     this.up = m(`varying vec2 v; uniform sampler2D t; uniform vec2 px; uniform float k;
       void main(){ vec3 c=vec3(0.); for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){ float w=(2.-abs(float(x)))*(2.-abs(float(y)))/16.; c+=texture2D(t,v+vec2(x,y)*px).rgb*w; } gl_FragColor=vec4(c*k,1.); }`, { t: { value: null }, px: { value: new T.Vector2() }, k: { value: 1 } });
@@ -31,7 +31,7 @@ export class Pipeline {
     this.fin = m(`varying vec2 v; uniform sampler2D t,b; uniform float time,ca,sat,expo,fade,bl; uniform vec3 tint,lift;
       vec3 aces(vec3 x){ return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.); }
       void main(){ vec2 q=v-.5; vec2 o=q*dot(q,q)*ca;
-        vec3 c=vec3(texture2D(t,v-o).r,texture2D(t,v).g,texture2D(t,v+o).b)+texture2D(b,v).rgb*bl;
+        vec3 c=max(min(vec3(texture2D(t,v-o).r,texture2D(t,v).g,texture2D(t,v+o).b),vec3(30.)),vec3(0.))+max(min(texture2D(b,v).rgb,vec3(30.)),vec3(0.))*bl;
         c*=expo*tint; c*=1.-dot(q,q)*.85; c=aces(c+lift*.012);
         float l=dot(c,vec3(.2126,.7152,.0722)); c=mix(vec3(l),c,sat);
         c=mix(c*12.92,1.055*pow(max(c,vec3(.0001)),vec3(1./2.4))-.055,step(.0031308,c));

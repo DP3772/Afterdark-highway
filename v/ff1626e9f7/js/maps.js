@@ -25,7 +25,7 @@ export function makeRoad() {
       float near=exp(-dist*.035);
       vec3 col=base*(.55+.75*a.r)*(.6+.8*b.b); col*=1.-.75*a.g;                        // aggregate, wear, cracks
       float lx=mod(w.x+7.,3.5)-1.75; float tyre=exp(-pow((abs(lx)-.78)/.3,2.)); col*=1.-.28*tyre*(.6+.8*m.b); // polished wheel tracks
-      float sw=fwidth(s); float patchy=step(.78,h2(floor(vec2(w.x/3.5+2.,s/24.)))); col*=1.-.3*patchy*(1.-.6*smoothstep(1.,6.,sw)); // softer far away, so cell edges don't flicker      // resurfaced sections
+      float sw=max(fwidth(s),1e-3); float patchy=step(.78,h2(floor(vec2(w.x/3.5+2.,s/24.)))); col*=1.-.3*patchy*(1.-.6*smoothstep(1.,6.,sw)); // softer far away, so cell edges don't flicker      // resurfaced sections
       float skid=smoothstep(.62,.75,m.r*.5+m.b*.6)*tyre; col*=1.-.45*skid;
       float jt=(1.-smoothstep(.06-sw*.5,.06+sw*.5,abs(mod(s,60.)-30.)))*(1.-smoothstep(.8,3.,sw)); col*=1.-.7*jt;                   // expansion joints
       float wearP=.5+.5*smoothstep(.2,.55,a.r*.55+b.b*.55-a.g*.6), aw=max(fwidth(w.x),.012);
@@ -39,7 +39,7 @@ export function makeRoad() {
       vec3 No=normalize(vec3(nn.x*.5,1.,nn.y*.5)), V=normalize(cameraPosition-w);
       col*=mix(1.,.5,wet);
       float L=lampAt(w,uBend.z); vec3 li=amb+uLamp.rgb*L*(.7+nn.x*.5+nn.y*.5)+uSunC*max(dot(No,uSun),0.);
-      float hz=-w.z-1.2, hx=w.x-px; float cone=exp(-pow(hx/(1.1+hz*.17),2.))*smoothstep(0.,5.,hz)*14./(14.+hz*hz*.028); li+=vec3(1.,.95,.86)*cone*1.7*beam*(.75-nn.y*.9);
+      float hz=-w.z-1.2, hx=w.x-px; float cone=exp(-pow(hx/max(1.1+hz*.17,.3),2.))*smoothstep(0.,5.,hz)*14./(14.+hz*hz*.028); li+=vec3(1.,.95,.86)*cone*1.7*beam*(.75-nn.y*.9);
       float sh=1.; if(tyre2>.5){ float tx=(w.x-px)*(w.x-px)*90.; sh*=1.-.85*exp(-tx)*(exp(-pow((w.z+.74)/.17,2.))+exp(-pow((w.z-.70)/.18,2.))); } for(int i=0;i<12;i++){ vec2 q=abs(vec2(w.x-cars[i].x,w.z-cars[i].y))-cars[i].zw; float d=length(max(q,0.)); sh*=mix(.12,1.,smoothstep(-.15,.75,d+min(max(q.x,q.y),0.))); }
       vec3 c=col*li*sh;
       vec2 uv=gl_FragCoord.xy/res; float F=.03+.97*pow(1.-max(dot(No,V),0.),5.);
@@ -50,7 +50,7 @@ export function makeRoad() {
       R/=tw; float rk=wet*mix(.22+.5*pud,1.,clamp(F*1.25,0.,1.))*(1.-rough*.35);
       c+=R*rk; 
       vec3 H=normalize(V+uSun); c+=uSunC*pow(max(dot(No,H),0.),mix(160.,14.,rough))*(.05+F)*1.5*sh;
-      gl_FragColor=vec4(fogit(c,1.),1.); }`,
+      gl_FragColor=vec4(min(max(fogit(c,1.),vec3(0.)),vec3(2e3)),1.); }`,
   });
   const mesh = new T.Mesh(g, mat); mesh.frustumCulled = false; return mesh;
 }
@@ -123,9 +123,14 @@ import { LIST } from './maps/list.js';
 export { LIST };
 /** Loaded maps by id: the list entry (name, place, line, level, price, card) merged with the file's default export. */
 export const MAPS = {};
+const REG = {};
+/** A map file may call this instead of exporting its settings as default. */
+export function addMap(id, def) { REG[id] = def; }
+/** Old name for the list, kept for map files written against it: LOADERS[id] = its list entry. */
+export const LOADERS = new Proxy({}, { get: (_, id) => LIST.find(m => m.id === id), has: (_, id) => LIST.some(m => m.id === id), ownKeys: () => LIST.map(m => m.id), getOwnPropertyDescriptor: (_, id) => LIST.some(m => m.id === id) ? { enumerable: true, configurable: true } : undefined });
 export async function loadMap(id) {
   if (MAPS[id]) return MAPS[id]; const e = LIST.find(m => m.id === id); if (!e) throw new Error('No map ' + id);
-  const def = (await e.load()).default; return MAPS[id] = { ...def, ...e, build: def.build, sky: def.sky };
+  const mod = await e.load(), def = mod.default || REG[id]; if (!def) throw new Error('Map file gave no settings: ' + id); return MAPS[id] = { ...def, ...e, build: def.build, sky: def.sky };
 }
 // shared pieces for map files
 export { T, U, LOOP, BEND, LAMP, uber, Geo, scatter, rng, asphalt, canvasTex, NOISE, FOGV, FOGF, SKYV, SKYH, wrapU, INST, towers, signs, range, JP, roadSign };

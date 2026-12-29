@@ -49,7 +49,7 @@ function leafAtlas() { // 0 bougainvillea, 1 shrub, 2 dry grass, 3 palm frond
   });
 }
 /** cards: [cx, cy, cz, size, yaw, pitch, nx, ny, nz, cell, shade] */
-function cardGeo(cards) {
+export function cardGeo(cards) {
   const P = [], Nn = [], Uv = [], S = [], I = []; for (const [cx, cy, cz, s, yaw, pit, nx, ny, nz, cell, sh] of cards) { const e = new T.Euler(pit, yaw, 0, 'YXZ'), k = P.length / 3; for (const [a, b] of [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]]) { const v = new T.Vector3(a * s, b * s, 0).applyEuler(e); P.push(cx + v.x, cy + v.y, cz + v.z); Nn.push(nx, ny, nz); Uv.push((cell + .01 + (a + .5) * .98) / 4, b + .5); S.push(sh); } I.push(k, k + 1, k + 2, k, k + 2, k + 3); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(Nn, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(Uv, 2)); g.setAttribute('sh', new T.Float32BufferAttribute(S, 1)); g.setIndex(I); return g;
 }

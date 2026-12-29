@@ -28,14 +28,15 @@ function crashStart() { G.mode = 'crash'; G.crashT = 0; G.spin = 0; G.shake = .8
 let map, world, dome, sky, bike, pools = [], wheels, tmat;
 function setMap(id) {
   map = MAPS[id]; const u = road.material.uniforms, C = (t, a) => t.setRGB(...a);
-  if (world) { root.remove(world, dome); world.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); sky.dispose(); pools.forEach(p => { root.remove(p.m); p.m.geometry.dispose(); }); root.remove(wheels); wheels.geometry.dispose(); }
+  if (world) { root.remove(world, dome); world.traverse(o => { o.geometry?.dispose(); const m = o.material; if (m) { m.map?.dispose(); for (const u of Object.values(m.uniforms || {})) if (u?.value?.isTexture) u.value.dispose(); m.dispose?.(); } }); sky.dispose(); pools.forEach(p => { root.remove(p.m); p.m.geometry.dispose(); }); root.remove(wheels); wheels.geometry.dispose(); }
   world = map.build(); sky = bakeSky(R, map.sky); dome = makeDome(sky.texture, map.low); root.add(world, dome);
   C(U.uFog.value, map.fog); U.uFogD.value = map.fogD; U.uLamp.value.set(...map.lamp); U.uLampP.value.set(...map.lampP); U.uSun.value.set(...map.sun).normalize(); C(U.uSunC.value, map.sunC);
   u.wet.value = map.wet; u.rain.value = map.rain; C(u.amb.value, map.amb); C(u.line.value, map.line2); C(u.base.value, map.base); u.beam.value = map.beam; rain.visible = !!map.rain;
   scene.fog = new T.FogExp2(new T.Color().setRGB(...map.fog), map.fogD); hemi.color.set(map.hemi[0]); hemi.groundColor.set(map.hemi[1]); hemi.intensity = map.hemi[2];
   sun.color.setRGB(...map.sunC); sun.intensity = map.night ? 0 : 1.5; sun.position.copy(U.uSun.value).multiplyScalar(50); head.intensity = map.night ? 260 : 0;
   // reflections on paint and chrome come from this map's own sky
-  const es = new T.Scene(), ed = makeDome(sky.texture, map.low); es.add(ed); if (map.night) for (const [x, y, z, w, c, k] of [[-9, 7, -8, 1, 0xff9a48, 14], [9, 7, 6, 1, 0xff9a48, 14], [-12, 5, 4, .4, 0x18c8f0, 12], [12, 5, -5, .4, 0xff2f66, 12]]) { const o = new T.Mesh(new T.BoxGeometry(w, w, 14), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) })); o.position.set(x, y, z); es.add(o); }
+  const es = new T.Scene(), ed = makeDome(sky.texture, map.low); es.add(ed); for (const [x, y, z, w, c, k] of map.envLights ?? (map.night ? [[-9, 7, -8, 1, 0xff9a48, 14], [9, 7, 6, 1, 0xff9a48, 14], [-12, 5, 4, .4, 0x18c8f0, 12], [12, 5, -5, .4, 0xff2f66, 12]] : [])) { const o = new T.Mesh(new T.BoxGeometry(w, w, 14), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k) })); o.position.set(x, y, z); es.add(o); }
+  const mr = map.mirror || {}; U.uMirH.value.setRGB(...(mr.h || [.75, .42, .42])); U.uMirZ.value.setRGB(...(mr.z || [.14, .16, .38])); U.uMirL.value.setRGB(...(mr.land || [.22, .15, .09])); U.uMirC.value = mr.city ?? 1;
   const pm = new T.PMREMGenerator(R), e = pm.fromScene(es, .02, .1, 2000); scene.environment?.dispose(); scene.environment = e.texture; scene.environmentIntensity = map.env; pm.dispose();
   // traffic pools
   // each kind has a detailed version for cars near the rider and a light one for the rest; near cars get turning wheels
