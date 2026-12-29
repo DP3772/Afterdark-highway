@@ -2,6 +2,7 @@
 // moving thing (thrown, slowed by the air, pulled down) and breaks up into drops as it thins.
 import * as T from 'three';
 import { G } from './wave.js';
+import { SAFE } from './sky.js';
 const N = 520;
 export class Spray {
   constructor(sky, noise) {
@@ -9,10 +10,10 @@ export class Spray {
     this.a = new T.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(T.DynamicDrawUsage); this.b = new T.InstancedBufferAttribute(new Float32Array(N * 4), 4).setUsage(T.DynamicDrawUsage); g.setAttribute('a', this.a); g.setAttribute('b', this.b); this.d = new T.InstancedBufferAttribute(new Float32Array(N), 1).setUsage(T.DynamicDrawUsage); g.setAttribute('d', this.d); g.instanceCount = 0;
     this.mat = new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { noi: { value: noise }, env: { value: sky.envRT.texture }, L: { value: sky.L }, sunC: { value: sky.sunC } },
       vertexShader: 'attribute vec4 a,b; attribute float d; varying float vD; varying vec2 q; varying vec4 vB; varying vec3 vP; void main(){ q=position.xy; vB=b; vD=d; float c=cos(b.z),s=sin(b.z); vec4 p=viewMatrix*vec4(a.xyz,1.); float near=smoothstep(.25,1.6,-p.z); p.xy+=mat2(c,s,-s,c)*position.xy*a.w; vP=a.xyz; vB.x*=near; gl_Position=projectionMatrix*p; }',
-      fragmentShader: `varying float vD; varying vec2 q; varying vec4 vB; varying vec3 vP; uniform sampler2D noi,env; uniform vec3 L,sunC;
+      fragmentShader: `precision highp int; ${SAFE} varying float vD; varying vec2 q; varying vec4 vB; varying vec3 vP; uniform sampler2D noi,env; uniform vec3 L,sunC;
       void main(){ float r=length(q); if(r>1.) discard; vec2 o=vec2(vB.w*7.3,vB.w*3.1); float n=texture2D(noi,q*.11+o).b, n2=texture2D(noi,q*.36+o*1.7).b, n3=texture2D(noi,q*.95+o).b; float t=1.-vB.x, mist=max(vB.y,0.), fine=max(-vB.y,0.); float body=(1.-r)*(1.-r)*1.25+(n*1.3+n2*.75-.72)*(.55+r*.5);
-        float drops=smoothstep(.10+t*.62,.42+t*.62,body*(.75+.6*n3)); if(fine>.0){ float g=texture2D(noi,q*1.05+o*2.3).b, g2=texture2D(noi,q*2.9+o).b, e=(1.-r)*(1.-r); drops=e*vB.x*.42+smoothstep(.50+t*.12,.70+t*.12,g*.62+g2*.62)*smoothstep(1.,.45,r)*(.35+.5*vB.x); drops=min(drops,.85); } float soft=(1.-r)*(1.-r)*vB.x*(.6+n); float al=mix(drops*min(1.,vB.x*2.2)*.92,soft*.30,mist); if(al<.012) discard;
-        vec3 V=normalize(cameraPosition-vP); float mu=max(dot(-V,L),0.); vec3 I=textureLod(env,vec2(.5,.72),8.).rgb; float sh=.55+.75*n2+q.y*.22; vec3 c=I*(.55+.35*sh)+sunC*smoothstep(-.02,.03,L.y)*(.05+(.06+.10*max(L.y,0.))*sh+.40*pow(mu,6.)*(1.-.6*drops*(1.-t))); c*=vD; gl_FragColor=vec4(c*al,al); }` });
+        float drops=smoothstep(.10+t*.62,.42+t*.62,body*(.75+.6*n3)); if(fine>.0){ float g=texture2D(noi,q*1.05+o*2.3).b, g2=texture2D(noi,q*2.9+o).b, e=(1.-r)*(1.-r); drops=e*vB.x*.42+smoothstep(.50+t*.12,.70+t*.12,g*.62+g2*.62)*(1.-smoothstep(.45,1.,r))*(.35+.5*vB.x); drops=min(drops,.85); } float soft=(1.-r)*(1.-r)*vB.x*(.6+n); float al=mix(drops*min(1.,vB.x*2.2)*.92,soft*.30,mist); if(al<.012) discard;
+        vec3 V=normalize(cameraPosition-vP); float mu=max(dot(-V,L),0.); vec3 I=textureLod(env,vec2(.5,.72),8.).rgb; float sh=.55+.75*n2+q.y*.22; vec3 c=I*(.55+.35*sh)+sunC*smoothstep(-.02,.03,L.y)*(.05+(.06+.10*max(L.y,0.))*sh+.40*pow(mu,6.)*(1.-.6*drops*(1.-t))); c*=vD; gl_FragColor=vec4(safe(c)*al,al); }` });
     this.mesh = new T.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 9; this.g = g;
   }
   /** one puff: place (x, y, s), speed relative to the wave, size, life in seconds, 0 drops .. 1 mist */

@@ -1,7 +1,7 @@
 // Final picture for the surf game: the scene in one pass, then the bike game's own glow and film steps.
 import * as T from 'three';
 let flip; // a full-screen square with left and right swapped, for waves that break the other way
-export function drawLook(P, scene, cam, { time, sky, sat = 1.05, fade = 1, bloom = .08, ca = .003, tint = [1, 1, 1], lift = [0, 0, 0], mir = 1 }) {
+export function drawLook(P, scene, cam, { time, sky, sat = 1.05, fade = 1, bloom = .08, ca = 0, tint = [1, 1, 1], lift = [0, 0, 0], mir = 1 }) {
   const r = P.r; cam.layers.enableAll(); r.setRenderTarget(P.mix); r.clear(); r.render(scene, cam);
   let src = P.mix; P.bl.forEach((x, i) => { const d = P.down.uniforms; d.t.value = src.texture; d.px.value.set(1 / src.width, 1 / src.height); d.first.value = i ? 0 : 1; P.pass(P.down, x); src = x; });
   for (let i = P.bl.length - 1; i > 0; i--) { const x = P.bl[i], q = P.up.uniforms; q.t.value = x.texture; q.px.value.set(1 / x.width, 1 / x.height); q.k.value = .92; P.pass(P.up, P.bl[i - 1], false); }

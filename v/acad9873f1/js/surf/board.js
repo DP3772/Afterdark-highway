@@ -38,7 +38,7 @@ export class Board {
         if(uD>1.5&&uD<5.5) c=mix(c,vec3(.36,.22,.12),b(x,.009)*.75);
         if(top>.5&&t<.19&&ax<.72&&uD>1.5){ float g=step(.18,fract(x*13.))*step(.18,fract(t*74.)); c=mix(vec3(.02),vec3(.055),g); ro=.8; } // grip pad under the back foot
         else if(top>.5&&t>.2&&t<.75){ float n=fract(sin(dot(floor(vB.xy*vec2(38.,130.)),vec2(12.9,78.2)))*43758.5); c=mix(c,c*.93+.04,step(.55,n)*.7); ro=mix(ro,.5,step(.55,n)*.6); } } // wax
-        vec3 o=lit(c,N,V,ro,.045,1.,0.); o+=c*uTeal*sunC*uSv*(1.-top)*.05; gl_FragColor=vec4(o,1.); }` });
+        vec3 o=lit(c,N,V,ro,.045,1.,0.); o+=c*uTeal*sunC*uSv*(1.-top)*.05; gl_FragColor=vec4(safe(o),1.); }` });
     this.mesh = new T.Mesh(g, this.mat); this.mesh.frustumCulled = false; }
   dispose() { this.mesh.geometry.dispose(); this.mat.dispose(); }
 }

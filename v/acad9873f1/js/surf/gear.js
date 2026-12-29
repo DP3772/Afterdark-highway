@@ -12,7 +12,7 @@ export const BOARDS = {
 export const BARS = [['Speed', s => (.0262 - s.drag) / .0105], ['Turning', s => s.turn / 4.1], ['Hold', s => s.edge / 1.95], ['Paddling', s => (s.paddle - 2.2) / 3.8], ['Balance', s => s.stable / 1.75]];
 /** upgrades for the surfer; each has up to `max` steps */
 export const UPS = {
-  waves: { n: 'More waves', max: 5, cost: [300, 700, 1300, 2200, 3500], say: l => `${3 + l} waves a session` },
+  waves: { n: 'More waves', max: 5, cost: [300, 700, 1300, 2200, 3500], say: l => l >= 5 ? 'Every wave is worth riding' : `${60 + 8 * l}% of the waves are worth riding` },
   size: { n: 'Bigger waves', max: 5, cost: [250, 600, 1200, 2100, 3400], say: l => l ? `Sets up to ${l * 20}% bigger days` : 'Small days only' },
   paddle: { n: 'Paddle strength', max: 4, cost: [200, 500, 1000, 1800], say: l => `Catches waves ${l * 8}% earlier` },
   balance: { n: 'Balance', max: 4, cost: [250, 600, 1200, 2000], say: l => `Stands up to whitewater ${l * 15}% longer` },
@@ -24,7 +24,7 @@ const num = (v, d, lo, hi) => typeof v === 'number' && Number.isFinite(v) ? Math
 export function mine() {
   const j = S.surf && typeof S.surf === 'object' ? S.surf : {}, own = (o, list, first) => { const r = { [first]: 1 }; for (const k of list) if (o && typeof o === 'object' && o[k]) r[k] = 1; return r; };
   if (j.ok === 1 && mine.last === j) return j; const u = {}, ju = j.up && typeof j.up === 'object' ? j.up : {}; for (const k in UPS) u[k] = Math.floor(num(ju[k], 0, 0, UPS[k].max)); const boards = own(j.boards, Object.keys(BOARDS), 'foam'), beaches = own(j.beaches, BEACHES.map(b => b.id), BEACHES[0].id), best = {}; for (const b of BEACHES) if (j.best && has(j.best, b.id)) best[b.id] = num(j.best[b.id], 0, 0, 20);
-  return mine.last = S.surf = { ok: 1, xp: num(j.xp, 0, 0, 1e9), board: boards[j.board] ? j.board : 'foam', beach: beaches[j.beach] && !BEACHES.find(b => b.id === j.beach).soon ? j.beach : BEACHES[0].id, boards, beaches, up: u, best, size: Math.floor(num(j.size, u.size, 0, u.size)), hour: num(j.hour, 9, 0, 24), pace: PACES.includes(j.pace) ? j.pace : 24, seen: j.seen ? 1 : 0 };
+  return mine.last = S.surf = { ok: 1, xp: num(j.xp, 0, 0, 1e9), board: boards[j.board] ? j.board : 'foam', beach: beaches[j.beach] && !BEACHES.find(b => b.id === j.beach).soon ? j.beach : BEACHES[0].id, boards, beaches, up: u, best, size: Math.floor(num(j.size, u.size, 0, u.size)), hour: num(j.hour, 9, 0, 24), pace: PACES.includes(j.pace) ? j.pace : 24, seen: num(j.seen, 0, 0, 2) };
 }
 export const slevel = () => { const x = mine().xp; let l = 1; while (x >= needXP(l + 1)) l++; return l; };
 export const stats = (id = mine().board) => { const s = { ...BOARDS[id].st }, u = mine().up; s.paddle *= 1 + u.paddle * .08; s.stable *= 1 + u.balance * .15; s.edge *= 1 + u.wax * .06; s.turn *= 1 + u.wax * .04; s.dig = 1; return s; };
