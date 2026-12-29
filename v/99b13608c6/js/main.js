@@ -58,9 +58,11 @@ function spawn(z, lane = Math.floor(Math.random() * 4)) {
   if (cars.filter(c => c.k === k).length >= 5) return; const big = t.hl > 4, base = [27, 24, 21, 18][lane] * (big ? .82 : 1);
   cars.push({ id: carId++, k, t, lane, x: LANES[lane], z, v: base * (.88 + Math.random() * .22), v0: base, c: k === 'taxi' ? [0xf2f2ee, 0x101114, 0xd8a017][carId % 3] : map.paint[Math.floor(Math.random() * map.paint.length)], seen: 0, lc: 0, r: 0 });
 }
+/** In the garage, traffic keeps out of the lane the bike stands in and the one the camera is in. */
+function garageLane() { const f = [0, 1, 2, 3].filter(l => Math.abs(LANES[l] - G.x) > 1.9 && Math.abs(LANES[l] - cam.position.x) > 2.3); return f[Math.floor(Math.random() * f.length)]; }
 function begin() { startAudio(); if (S.tilt === 1 && !useTilt()) startTilt().then(ok => { if (!ok) ui.toast('Tilt is not available here. Drag to steer.'); }); Object.assign(G, { mode: 'ride', x: 1.75, v: 22, vx: 0, lean: 0, dist: 0, nitro: 1, blk: 0, coins: 0, miss: 0, combo: 0, comboT: 0, t: 0, safe: 0, slow: 1, crashT: 0, shake: 0, top: 0, bestCombo: 0, fade: 0, wh: 0, whT: 0, whDist: 0, seat: 0, spin: 0 }); spk.l.fill(0); muffle(0); st = stats(); G.life = st.life; cars.length = 0; for (let i = 0; i < 5; i++) spawn(-130 - i * 85); ui.mode('ride'); }
 function menuAgain() { requestAnimationFrame(measure); }
-function menu() { menuAgain(); G.wh = G.whT = G.whDist = 0; inp.wheel = 0; G.mode = 'menu'; G.v = 0; G.vx = G.lean = 0; G.x = 1.75; G.slow = 1; G.fade = 0; cars.length = 0; ui.mode('menu'); }
+function menu() { menuAgain(); G.wh = G.whT = G.whDist = 0; inp.wheel = 0; G.mode = 'menu'; G.v = 0; G.vx = G.lean = 0; G.x = 1.75; G.slow = 1; G.fade = 0; cars.length = 0; cam.position.x = G.x + Math.sin(G.orbit) * 4.5; ui.mode('menu'); }
 function finish() {
   const km = G.dist / 1000, base = Math.round(km * 95), xp = Math.round(km * 130 + G.miss * 9), was = level(), rec = km > (S.best[S.map] || 0); if (rec) S.best[S.map] = +km.toFixed(2);
   const got = base + G.coins; S.coins += got; S.xp += xp; save(); G.mode = 'over'; ui.over({ km, base, bonus: G.coins, miss: G.miss, top: G.top, got, xp, rec, up: level() > was ? level() : 0 });
@@ -99,7 +101,7 @@ function update(dt) {
   if (G.mode === 'menu') { G.tc = .00012; G.ty = 0; } const e = Math.min(1, D * .42); G.cx += (G.tc - G.cx) * e; G.cy += (G.ty - G.cy) * e; G.head += G.cx * 2 * v * D; G.head *= Math.exp(-D * .12);
   G.s = (G.s + v * D) % LOOP; G.shake *= Math.exp(-dt * 4);
   // traffic
-  const dens = G.mode === 'menu' ? 7 : 6 + Math.min(15, G.dist / 420); if (cars.length < dens && Math.random() < dt * 5) G.mode === 'menu' ? spawn(60) : spawn(-420 - Math.random() * 200);
+  const dens = G.mode === 'menu' ? 7 : 6 + Math.min(15, G.dist / 420); if (cars.length < dens && Math.random() < dt * 5) G.mode === 'menu' ? spawn(60, garageLane()) : spawn(-420 - Math.random() * 200);
   for (let i = cars.length - 1; i >= 0; i--) {
     const c = cars[i]; let lead = null; for (const o of cars) if (o !== c && o.lane === c.lane && o.z < c.z && (!lead || o.z > lead.z)) lead = o; const gap = lead ? c.z - lead.z - c.t.hl - lead.t.hl : 99; c.v += ((gap < 14 ? Math.min(c.v0, lead.v * .94) : c.v0) - c.v) * Math.min(1, D);
     if (!c.lc && G.mode === 'ride' && c.z < -70 && G.dist > 1200 && Math.random() < D * .05) { const L = c.lane + (Math.random() < .5 ? 1 : -1); if (L >= 0 && L < 4 && !cars.some(o => o !== c && o.lane === L && Math.abs(o.z - c.z) < 16)) { c.lane = L; c.lc = 1; } }
