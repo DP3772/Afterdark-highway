@@ -5,7 +5,7 @@ import * as T from 'three';
 const PAINT = { r: .26, m: .3, p: 1 }, GLASS = { c: 0x0a0d12, r: .16, m: .6, p: 8 }, BLK = { c: 0x0b0c0e, r: .62 }, TRIM = { c: 0x16181b, r: .35, m: .2 }, CHR = { c: 0xb8bec6, r: .24, m: 1 };
 const RUB = { c: 0x111214, r: .82 }, LINER = { c: 0x050506, r: .95 }, LAMPH = { c: 0x1a1c20, r: .2, m: .7 };
 // negative e: lamps the traffic shader lights per car (brake lamps, indicators); see uber mark in core.js
-const TAIL = { c: 0xff1206, e: -5 }, TAILD = { c: 0x5a0604, r: .1, e: -.35 }, HEAD = { c: 0xfff1d8, e: 7 }, DRL = { c: 0xe8f2ff, e: 3.5 }, AMB = { c: 0xff7a10, e: -1.4 }, PLATE = { c: 0xe9ecef, r: .5, e: .12 };
+const RED = { c: 0xc4161c, r: .25 }, WHT = { c: 0xf0f0ec, r: .25 }, TAIL = { c: 0xff1206, e: -5 }, TAILD = { c: 0x5a0604, r: .1, e: -.35 }, HEAD = { c: 0xfff1d8, e: 7 }, DRL = { c: 0xe8f2ff, e: 3.5 }, AMB = { c: 0xff7a10, e: -1.4 }, PLATE = { c: 0xe9ecef, r: .5, e: .12 };
 /** Join geometries made by Geo.done(); used so the dark liners behind the body don't darken its shading. */
 function join(...gs) { const out = new T.BufferGeometry(); for (const k of ['aO', 'position', 'normal', 'aC', 'aM']) { const n = gs[0].attributes[k].itemSize, arr = new Float32Array(gs.reduce((a, g) => a + g.attributes[k].array.length, 0)); let o = 0; for (const g of gs) { arr.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } out.setAttribute(k, new T.BufferAttribute(arr, n)); } return out; }
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -107,26 +107,34 @@ function car(kind, hi) {
 function truck(neon, hi) {
   const G = new Geo(), N = { c: 0xff2f5a, e: 5 }, box = neon ? { c: 0x15161c, r: .55, m: .1 } : { c: 0xd9d5cb, r: .55, m: .1 };
   // cab: rounded nose and a tall glass front
-  G.loft([[-4.25, 1.35, .3, .55, 3, 0], [-4.15, 1.45, 1.1, .95, 5], [-3.7, 1.75, 1.18, 1.3, 6], [-2.65, 1.75, 1.18, 1.3, 6], [-2.6, 1.75, 1.1, 1.2, 6]], PAINT, hi ? 24 : 12);
+  G.loft([[-4.25, 1.35, .3, .55, 3, 0], [-4.15, 1.45, 1.1, .95, 5], [-3.7, 1.75, 1.18, 1.3, 6], [-2.65, 1.75, 1.18, 1.3, 6], [-2.6, 1.75, 1.1, 1.2, 6]], PAINT, hi ? 14 : 12);
   G.box(2.2, .75, .05, 0, 2.55, -4.0, GLASS, -.12).box(2.32, .3, .12, 0, 1.0, -4.22, BLK).box(1.5, .45, .05, 0, 1.45, -4.24, { c: 0x0c0d0f, r: .4, m: .5 });
   for (const f of [1, -1]) { G.box(.05, .5, .9, f * 1.19, 2.3, -3.35, GLASS); G.box(.3, .16, .1, f * .85, 1.05, -4.25, HEAD); G.box(.06, .5, .2, f * 1.38, 2.25, -3.9, BLK).rod([f * 1.18, 2.2, -3.8], [f * 1.36, 2.25, -3.85], .02, CHR); }
   G.box(2.45, 2.75, 6.5, 0, 2.3, .95, box); G.box(2.2, .22, 8, 0, .72, .1, BLK);
   if (neon) { for (const x of [1.24, -1.24]) { G.box(.05, .05, 6.5, x, 3.66, .95, N); G.box(.05, .05, 6.5, x, .95, .95, N); G.box(.05, 2.75, .05, x, 2.3, 4.2, N); } G.box(2.45, .05, .05, 0, 3.66, 4.21, N); G.box(2.45, .05, .05, 0, .95, 4.21, N);
     for (let i = 0; i < 3; i++) G.box(.9 - i * .22, .07, .03, 0, 2.6 - i * .24, 4.22, { c: 0xff2f5a, e: 3 }); }
-  else { G.box(2.46, .5, 6.52, 0, 2.25, .95, PAINT); for (let i = 0; i < 6; i++) G.box(2.3, .02, .03, 0, 1.25 + i * .4, 4.21, BLK); if (hi) G.box(.04, 2.4, .04, 0, 2.3, 4.22, CHR); }
+  else { G.box(2.46, .5, 6.52, 0, 2.25, .95, PAINT); for (let i = 0; i < 6; i++) G.box(2.3, .02, .03, 0, 1.25 + i * .4, 4.21, BLK); if (hi) G.box(.04, 2.4, .04, 0, 2.3, 4.22, CHR);
+    // what a rider sees following a box truck: door lock rods, red and white reflective tape along the bottom and up the corners
+    if (hi) for (const x of [-.82, -.28, .28, .82]) G.box(.035, 2.5, .04, x, 2.3, 4.235, CHR);
+    if (hi) for (let i = 0; i < 8; i++) G.box(.29, .07, .02, -1.04 + i * .297, 1.0, 4.225, i % 2 ? WHT : RED); if (hi) for (const x of [-1.2, 1.2]) G.box(.07, .6, .02, x, 3.2, 4.225, RED); }
+  // rear underride guard on two struts, and mud flaps behind the rear wheels
+  if (hi) G.box(2.3, .13, .1, 0, .52, 4.32, BLK); if (hi) for (const x of [-.7, .7]) G.box(.08, .3, .08, x, .7, 4.25, BLK);
+  if (hi) for (const f of [1, -1]) G.box(.55, .55, .02, f * .98, .42, 3.62, { c: 0x111214, r: .8 });
   for (const f of [1, -1]) { G.box(.36, .12, .08, f * .92, .82, 4.2, TAIL); G.box(.1, .1, .06, f * 1.12, 3.55, 4.22, { c: 0xff1206, e: 3 }); for (let i = 0; i < 4; i++) G.box(.05, .06, .1, f * 1.24, .95, -1.6 + i * 1.6, AMB);
-    if (hi) G.disc(f * .9, .75, -1.4, .28, .9, CHR, 16); }
-  for (const z of [-3.1, 1.9, 3]) G.disc(0, .46, z, .52, 1.9, LINER, 12);
+    if (hi) G.disc(f * .9, .75, -1.4, .28, .9, CHR, 8); }
+  for (const z of [-3.1, 1.9, 3]) G.disc(0, .46, z, .52, 1.9, LINER, hi ? 8 : 12);
   G.box(.42, .14, .03, 0, .85, 4.22, PLATE); if (!hi) for (const z of [-3.1, 1.9, 3]) for (const f of [1, -1]) G.disc(f * 1.02, .46, z, .46, .3, RUB, 12);
   return G.done(hi ? .13 : 0);
 }
 function bus(hi) {
   const G = new Geo();
-  G.loft([[-5.2, 1.75, .9, 1.2, 4, 0], [-5.12, 1.72, 1.2, 1.45, 8], [5.1, 1.72, 1.22, 1.45, 8], [5.2, 1.72, 1.0, 1.3, 5]], PAINT, hi ? 24 : 12);
+  G.loft([[-5.2, 1.75, .9, 1.2, 4, 0], [-5.12, 1.72, 1.2, 1.45, 8], [5.1, 1.72, 1.22, 1.45, 8], [5.2, 1.72, 1.0, 1.3, 5]], PAINT, hi ? 20 : 12);
   G.box(2.2, 1.05, .05, 0, 2.15, -5.17, GLASS).box(2.3, .25, .05, 0, 2.95, -5.16, { c: 0xffb347, e: 1.8 }).box(2.1, .8, .04, 0, 2.05, 5.2, GLASS);
   for (const f of [1, -1]) { G.box(.04, .85, 8.6, f * 1.215, 2.15, .2, GLASS); G.box(.2, .5, .06, f * 1.0, 1.05, 5.2, TAIL); G.box(.3, .16, .08, f * .9, .8, -5.2, HEAD); G.box(.06, .45, .18, f * 1.4, 2.5, -4.95, BLK); if (hi) G.box(.04, 1.9, .9, f * 1.225, 1.35, -3.7, { c: 0x0c0e10, r: .3, m: .4 }); }
   G.box(2.36, .3, .1, 0, .45, -5.2, BLK).box(.42, .14, .03, 0, .75, 5.22, PLATE);
-  for (const z of [-3.2, 3]) G.disc(0, .48, z, .54, 2.1, LINER, 12);
+  // rear: bumper, engine grille between the lamps, lit route number over the back window
+  if (hi) { G.box(2.4, .3, .12, 0, .45, 5.22, BLK); for (let i = 0; i < 4; i++) G.box(1.3, .04, .03, 0, 1.12 + i * .09, 5.225, { c: 0x0b0c0e, r: .6 }); G.box(.9, .18, .03, 0, 2.62, 5.21, { c: 0xffb347, e: 1.8 }); }
+  for (const z of [-3.2, 3]) G.disc(0, .48, z, .54, 2.1, LINER, hi ? 8 : 12);
   if (!hi) for (const z of [-3.2, 3]) for (const f of [1, -1]) G.disc(f * 1.08, .48, z, .48, .3, RUB, 12);
   return G.done(hi ? .13 : 0);
 }

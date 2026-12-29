@@ -290,19 +290,23 @@ export function asphalt(size = 1024) {
   const H = new Float32Array(size * size), A = new Uint8Array(size * size * 4), N = new Uint8Array(size * size * 4), r = rng(7);
   const n1 = tileNoise(1, 6), n2 = tileNoise(2, 14), n3 = tileNoise(3, 40), n4 = tileNoise(4, 256), n5 = tileNoise(5, 4), n6 = tileNoise(6, 9), n7 = tileNoise(8, 90);
   const crack = new Float32Array(size * size);
-  for (let k = 0; k < 16; k++) { // wandering cracks and sealed seams
-    let x = r() * size, y = r() * size, a = r() * 6.28; const len = 200 + r() * 700, w0 = k < 5 ? 1.9 : .95, ph = r() * 6.28; // thinner, and each crack narrows and widens along its length
+  // cracks as on a real highway: mostly along the lanes or straight across, jagged up close but straight overall, broken into pieces, with short side branches; two wide sealed seams
+  const dot = (x, y, w) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const j = ((Math.floor(y) + dy + size * 4) % size) * size + (Math.floor(x) + dx + size * 4) % size; crack[j] = Math.max(crack[j], Math.min(1, Math.max(0, w - Math.hypot(dx, dy) + .6))); } };
+  const line = (x, y, a0, len, w0, jag, gaps, kids) => {
+    let a = a0, d = 0; const p1 = r() * 6.28, p2 = r() * 6.28;
     for (let i = 0; i < len; i++) {
-      a += (r() - .5) * .5; x += Math.cos(a); y += Math.sin(a); const w = w0 * (.45 + .55 * Math.abs(Math.sin(i * .011 + ph)));
-      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
-        const j = ((Math.floor(y) + dy + size * 4) % size) * size + (Math.floor(x) + dx + size * 4) % size;
-        crack[j] = Math.max(crack[j], Math.min(1, Math.max(0, w - Math.hypot(dx, dy) + .6)));
-      }
+      d = d * .985 + (r() - .5) * .035; a = a0 + d + (r() - .5) * jag; x += Math.cos(a); y += Math.sin(a);
+      if (gaps && Math.sin(i * .012 + p1) + .45 * Math.sin(i * .047 + p2) < -.75) continue;
+      dot(x, y, w0 * (.55 + .45 * Math.abs(Math.sin(i * .009 + p1))) * Math.min(1, (len - i) / 40, (i + 8) / 40));
+      if (kids && r() < .004) line(x, y, a0 + (r() < .5 ? 1 : -1) * (.5 + r() * .6), 30 + r() * 110, w0 * .6, jag, 0, 0);
     }
-  }
+  };
+  for (let k = 0; k < 7; k++) line(r() * size, r() * size, Math.PI / 2 + (r() - .5) * .08, 300 + r() * 700, .95, 1.1, 1, 1); // along the lanes
+  for (let k = 0; k < 5; k++) line(r() * size, r() * size, (r() - .5) * .1, 150 + r() * 450, .9, 1.1, 1, 1); // across
+  for (let k = 0; k < 2; k++) line(r() * size, r() * size, Math.PI / 2, size, 2.1, .25, 0, 0); // sealed seams
   for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i++) {
     const u = x / size, v = y / size, st = n4(u, v) * .6 + r() * .4, big = n1(u, v) * .5 + n2(u, v) * .3 + n3(u, v) * .2;
-    H[i] = st * .55 + n7(u, v) * .25 + big * .8 - crack[i] * .9;
+    H[i] = st * .55 + n7(u, v) * .25 + big * .8 - crack[i] * .35; // shallow, so a crack reads as a dark line and not a groove with lit edges
     A[i * 4] = 255 * Math.min(1, st * .75 + n7(u, v) * .25); A[i * 4 + 1] = 255 * crack[i];
     A[i * 4 + 2] = 255 * big; A[i * 4 + 3] = 255 * (n5(u, v) * .6 + n6(u, v) * .28 + n3(u, v) * .12);
   }
