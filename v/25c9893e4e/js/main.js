@@ -126,7 +126,7 @@ function update(dt) {
 const q0 = new T.Quaternion(), p0 = new T.Vector3(), p1 = new T.Vector3(), sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, wm = new T.Matrix4(), wr = new T.Matrix4().makeRotationY(Math.PI), ws = new T.Vector3(), m4 = new T.Matrix4(), q = new T.Quaternion(), eu = new T.Euler(), one = new T.Vector3(1, 1, 1), v3 = new T.Vector3(), col = new T.Color(), vp = new T.Vector2(.5, .5); let fov = 70, run = 0, asp = 1, cullT = 0;
 function draw(dt, now) {
   const D = dt * G.slow, seat = G.mode === 'menu' && G.seat, inMenu = G.mode === 'menu' && !seat, third = inMenu;
-  U.uBend.value.set(G.cx, G.cy, G.s, 1); if ((cullT -= dt) <= 0 && world) { cullT = .25; cullWrapped(world, G.s, third ? 220 : 60); } U.uTime.value = now % 600; U.uSpeed.value = G.v; run = (run + G.v * D) % 3400; rain.material.uniforms.run.value = run; rain.material.uniforms.px.value = G.x;
+  U.uBend.value.set(G.cx, G.cy, G.s, 1); if ((cullT -= dt) <= 0 && world) { cullT = .25; cullWrapped(world, G.s, third ? 220 : 60, DET[det].ls); } U.uTime.value = now % 600; U.uSpeed.value = G.v; run = (run + G.v * D) % 3400; rain.material.uniforms.run.value = run; rain.material.uniforms.px.value = G.x;
   dome.rotation.y = G.head; U.uSun.value.set(...map.sun).normalize().applyAxisAngle(v3.set(0, 1, 0), G.head); sun.position.copy(U.uSun.value).multiplyScalar(60);
   // lean follows sideways speed, then the bend
   const tl = clamp(-G.vx * .062 - G.cx * G.v * G.v * .02, -.62, .62); G.lean += (tl - G.lean) * Math.min(1, dt * 8); const fall = G.tilt * (G.dir || 1) * -1.28;
@@ -144,10 +144,10 @@ function draw(dt, now) {
   // the four nearest cars behind, for the mirrors
   { const back = cars.filter(c => c.z > 2 && c.z < 140).sort((a, b) => a.z - b.z); for (let i = 0; i < 4; i++) { const c = back[i]; U.uMirCar.value[i].set(c ? c.x : 0, c ? c.z : 0, c ? c.t.hw : 0, c ? c.t.hl : 0); if (c) U.uMirCarC.value[i].set(c.c); } }
   pools.forEach(p => p.m.count = 0); wheels.count = 0; const near = [];
-  for (const c of cars) { const lod = Math.abs(c.z) < 80 ? 1 : 0, p = pools.find(p => p.k === c.k && p.lod === lod), i = p.m.count++; m4.compose(v3.set(c.x, Math.sin(now * 9 + c.id) * .006, c.z), q.setFromEuler(eu.set(0, c.r, 0)), one); p.m.setMatrixAt(i, m4); col.set(c.c).toArray(p.m.geometry.attributes.iC.array, i * 3); p.m.geometry.attributes.iL.array.set([c.brk || 0, c.sig || 0], i * 2); near.push(c);
+  for (const c of cars) { const lod = Math.abs(c.z) < DET[det].lod ? 1 : 0, p = pools.find(p => p.k === c.k && p.lod === lod), i = p.m.count++; m4.compose(v3.set(c.x, Math.sin(now * 9 + c.id) * .006, c.z), q.setFromEuler(eu.set(0, c.r, 0)), one); p.m.setMatrixAt(i, m4); col.set(c.c).toArray(p.m.geometry.attributes.iC.array, i * 3); p.m.geometry.attributes.iL.array.set([c.brk || 0, c.sig || 0], i * 2); near.push(c);
     if (lod) for (const [x, y, z, r] of TYPES[c.k].wheels) { if (wheels.count >= 160) break; const a = (c.roll || 0) / r; wm.makeRotationX(x < 0 ? a : -a); if (x < 0) wm.premultiply(wr); wm.scale(ws.set(1, r, r)); wm.setPosition(x, y, z); wm.premultiply(m4); wheels.setMatrixAt(wheels.count++, wm); } }
   pools.forEach(p => { p.m.instanceMatrix.needsUpdate = true; p.m.geometry.attributes.iC.needsUpdate = true; p.m.geometry.attributes.iL.needsUpdate = true; p.m.visible = p.m.count > 0; }); wheels.instanceMatrix.needsUpdate = true; wheels.visible = wheels.count > 0;
-  near.sort((a, b) => Math.abs(a.z) - Math.abs(b.z)); const cu = road.material.uniforms.cars.value, ch = road.material.uniforms.carH.value; for (let i = 0; i < 12; i++) { const c = near[i - 1]; i === 0 ? cu[0].set(G.x, 0, .16, .85) : c ? cu[i].set(c.x, c.z, c.t.hw - .15, c.t.hl - .1) : cu[i].set(0, 900, .1, .1); ch[i] = i === 0 ? (G.mode === 'ride' ? 1.5 : 0) : !c ? 0 : c.t.hw > 1.1 ? 3.1 : /suv|van|pickup/.test(c.k) ? 1.75 : 1.4; } road.material.uniforms.px.value = G.x;
+  near.sort((a, b) => Math.abs(a.z) - Math.abs(b.z)); road.material.uniforms.shN.value = DET[det].shN; const cu = road.material.uniforms.cars.value, ch = road.material.uniforms.carH.value; for (let i = 0; i < 12; i++) { const c = near[i - 1]; i === 0 ? cu[0].set(G.x, 0, .16, .85) : c ? cu[i].set(c.x, c.z, c.t.hw - .15, c.t.hl - .1) : cu[i].set(0, 900, .1, .1); ch[i] = i === 0 ? (G.mode === 'ride' ? 1.5 : 0) : !c ? 0 : c.t.hw > 1.1 ? 3.1 : /suv|van|pickup/.test(c.k) ? 1.75 : 1.4; } road.material.uniforms.px.value = G.x;
   // camera
   const kv = clamp(G.v / 95, 0, 1), sh = G.shake * .05, sx = (Math.random() - .5) * sh + Math.sin(now * 23) * .0012 * kv * 2.6 + Math.sin(now * 71) * .0005 * kv * kv, sy = (Math.random() - .5) * sh + Math.sin(now * 31) * .0016 * kv * 2.6 + Math.sin(now * 89) * .0006 * kv * kv;
   if (inMenu) { const sideways = asp > 1.1 && !G.studio && free, fw = sideways ? free[1] - free[0] : 0, a = G.orbit + Math.sin(now * .17) * .05, r = G.studio ? 2.75 : asp < 1 ? 4.5 : 4.1 * (sideways ? clamp(400 / Math.max(fw, 1), 1, 1.55) : 1), e = G.el; cam.position.set(G.x + Math.sin(a) * r * Math.cos(e), .62 + Math.sin(e) * r, Math.cos(a) * r * Math.cos(e)); cam.rotation.set(0, 0, 0); cam.up.set(0, 1, 0); cam.lookAt(G.x + (asp > 1.1 && !G.studio && !free ? 1.05 * Math.cos(a) : 0), asp < 1 ? -.02 : .55, asp > 1.1 && !G.studio && !free ? -1.05 * Math.sin(a) : 0); fov += (44 - fov) * Math.min(1, dt * 7);
@@ -168,20 +168,24 @@ function draw(dt, now) {
 // ---------- loop, with automatic resolution ----------
 // Graphics choice in Settings: Sharp (default), Balanced, Battery saver. Each has a start, a lowest and a highest
 // render scale; the game only goes lower when frames stay slow for a few seconds, and never below the lowest.
-const GFX = [{ start: 2, floor: 1.5, cap: 2 }, { start: 1.5, floor: 1, cap: 1.5 }, { start: 1.1, floor: .75, cap: 1.25 }];
+const GFX = [{ start: 2, floor: 1.5, cap: 2, det: 2 }, { start: 1.5, floor: 1, cap: 1.5, det: 2 }, { start: 1.1, floor: .75, cap: 1.25, det: 1 }];
+// detail levels for the extras: car shadows drawn (nearest first), town pole shadows, distance of the detailed car models, share of the detailed scenery distance
+// when the frame rate stays low the game drops a detail level before it lowers the picture's sharpness, and raises detail again last
+const DET = [{ shN: 0, lod: 45, ls: .55 }, { shN: 5, lod: 60, ls: .75 }, { shN: 12, lod: 80, ls: 1 }];
+let det = 2, detMax = 2, detUp = 0;
 let last = 0, paused = false, pr = 1, slowT = 0, ft = 16, cap = 2, floor = 1, slowN = 0, fastN = 0, settle = 0, fpsT = 0, fpsN = 0;
 // PCs and Chromebooks (mouse or trackpad) start lighter until the player picks a Graphics level: laptops often have small graphics chips
 const desk = matchMedia('(hover: hover) and (pointer: fine)').matches; document.documentElement.classList.toggle('desk', desk);
-const gfx = () => { const d = devicePixelRatio || 1, g = desk && !S.gfxSet ? { start: 1, floor: .7, cap: 1.25 } : GFX[S.gfx] || GFX[0]; return { start: Math.min(d, g.start), floor: Math.min(d, g.floor), cap: Math.min(d, g.cap) }; };
+const gfx = () => { const d = devicePixelRatio || 1, g = desk && !S.gfxSet ? { start: 1, floor: .7, cap: 1.25, det: 2 } : GFX[S.gfx] || GFX[0]; return { start: Math.min(d, g.start), floor: Math.min(d, g.floor), cap: Math.min(d, g.cap), det: g.det }; };
 /** The part of the screen beside the garage panel, measured from the page: [left, right] in game pixels, or null. */
 let free = null; function measure() { const sh = $('sheet'), tp = $('top'); free = null; if (!view.land || !sh || !sh.offsetWidth || sh.offsetTop > size()[1] * .4) return; const l = tp.offsetLeft - 6, r = sh.offsetLeft - 10; if (r - l > 120) free = [l, r]; }
 function resize() { layout(); const [w, h] = size(); if (!w || !h) return; asp = w / h; requestAnimationFrame(measure); const g = gfx(); cap = g.cap; floor = g.floor; pr = clamp(pr, floor, cap); settle = 2.5; P.size(w, h, pr); }
-function regfx() { pr = gfx().start; G.capped = 0; G.tries = 0; slowN = 0; ft = 16; resize(); }
+function regfx() { const g = gfx(); pr = g.start; detMax = det = g.det; detUp = 0; G.capped = 0; G.tries = 0; slowN = 0; ft = 16; resize(); }
 function frame(ms) {
   requestAnimationFrame(frame); const dt = Math.min(.05, (ms - last) / 1000 || .016), raw = ms - last; last = ms; if (paused || document.hidden) return;
-  ft += (Math.min(80, raw) - ft) * .05; slowT += dt; settle -= dt; if (slowT > 1) { slowT = 0; slowN = ft > 19 && settle < 0 ? slowN + 1 : 0; fastN = ft < 16.9 ? fastN + 1 : 0; if (slowN > 0 && pr > floor) { slowN = 0; pr = Math.max(floor, pr * .93); resize(); } else if (fastN > 2 && pr < cap && !G.capped) { fastN = 0; const was = pr; pr = Math.min(cap, pr * 1.04); G.tries = (G.tries || 0) + (was < cap ? 1 : 0); if (G.tries > 14) G.capped = 1; resize(); } }
+  ft += (Math.min(80, raw) - ft) * .05; slowT += dt; settle -= dt; if (slowT > 1) { slowT = 0; slowN = ft > 19 && settle < 0 ? slowN + 1 : 0; fastN = ft < 16.9 ? fastN + 1 : 0; if (slowN > 0 && det > 0) { slowN = 0; det--; settle = 2.5; } else if (slowN > 0 && pr > floor) { slowN = 0; pr = Math.max(floor, pr * .93); resize(); } else if (fastN > 4 && det < detMax && (pr >= cap || G.capped) && detUp < 3) { fastN = 0; det++; detUp++; settle = 2.5; } else if (fastN > 2 && pr < cap && !G.capped) { fastN = 0; const was = pr; pr = Math.min(cap, pr * 1.04); G.tries = (G.tries || 0) + (was < cap ? 1 : 0); if (G.tries > 14) G.capped = 1; resize(); } }
   update(dt); draw(dt, ms / 1000); ui.tick(G, st);
-  fpsN++; fpsT += raw; if (fpsT > 500) { if (S.fps) ui.fps(fpsN * 1000 / fpsT, pr); fpsN = fpsT = 0; }
+  fpsN++; fpsT += raw; if (fpsT > 500) { if (S.fps) ui.fps(fpsN * 1000 / fpsT, pr, det); fpsN = fpsT = 0; }
   sound({ on: S.sound && G.mode !== 'menu', rpm: G.rpm, thr: inp.brake ? 0 : 1, kmh: G.v * 3.6 * G.slow, ev: BIKES[S.cur].dash === 'holo', rain: map.rain, boost: G.boost, eng: S.bikes[S.cur]?.parts?.engine || 0 });
 }
 function controls() {
@@ -206,6 +210,6 @@ function controls() {
 }
 export const game = { begin, menu, setBike, setMap: async id => { $('load').hidden = false; try { await loadMap(id); await new Promise(r => setTimeout(r, 30)); setMap(id); } catch { ui.toast('That map could not load. Try again.'); } $('load').hidden = true; }, setPaused: p => { paused = p; if (p) sound({ on: 0, rpm: 0, thr: 0, kmh: 0, rain: 0, boost: 0 }); }, G, inp, preview: c => { bike && root.remove(bike.g); bike = buildBike(c.id, c); root.add(bike.g); dashT = 0; }, seat: on => { G.seat = on ? 1 : 0; } };
 setTimeout(async () => {
-  if (!LIST.some(m => m.id === S.map)) S.map = 'tokyo'; try { await loadMap(S.map); } catch { S.map = 'tokyo'; await loadMap('tokyo'); } pr = gfx().start; setMap(S.map); setBike(); resize(); addEventListener('resize', resize); addEventListener('gfx', regfx); controls(); initUI(game); menu(); $('load').hidden = true; requestAnimationFrame(t => { last = t; frame(t); }); connect(async () => { ui.refresh(); if (G.mode === 'menu') { if (!LIST.some(m => m.id === S.map)) S.map = 'tokyo'; await loadMap(S.map); setMap(S.map); setBike(); } });
-  if (location.hostname === 'localhost') window.dev = { R, scene, G, S, inp, update, draw, begin, setMap, setBike, cars, spawn, P, resize, pause: p => paused = p };
+  if (!LIST.some(m => m.id === S.map)) S.map = 'tokyo'; try { await loadMap(S.map); } catch { S.map = 'tokyo'; await loadMap('tokyo'); } { const g = gfx(); pr = g.start; det = detMax = g.det; } setMap(S.map); setBike(); resize(); addEventListener('resize', resize); addEventListener('gfx', regfx); controls(); initUI(game); menu(); $('load').hidden = true; requestAnimationFrame(t => { last = t; frame(t); }); connect(async () => { ui.refresh(); if (G.mode === 'menu') { if (!LIST.some(m => m.id === S.map)) S.map = 'tokyo'; await loadMap(S.map); setMap(S.map); setBike(); } });
+  if (location.hostname === 'localhost') window.dev = { get det() { return det; }, get pr() { return pr; }, R, scene, G, S, inp, update, draw, begin, setMap, setBike, cars, spawn, P, resize, pause: p => paused = p };
 }, 30);

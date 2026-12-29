@@ -290,19 +290,23 @@ export function asphalt(size = 1024) {
   const H = new Float32Array(size * size), A = new Uint8Array(size * size * 4), N = new Uint8Array(size * size * 4), r = rng(7);
   const n1 = tileNoise(1, 6), n2 = tileNoise(2, 14), n3 = tileNoise(3, 40), n4 = tileNoise(4, 256), n5 = tileNoise(5, 4), n6 = tileNoise(6, 9), n7 = tileNoise(8, 90);
   const crack = new Float32Array(size * size);
-  for (let k = 0; k < 16; k++) { // wandering cracks and sealed seams
-    let x = r() * size, y = r() * size, a = r() * 6.28; const len = 200 + r() * 700, w0 = k < 5 ? 1.9 : .95, ph = r() * 6.28; // thinner, and each crack narrows and widens along its length
+  // cracks as on a real highway: mostly along the lanes or straight across, jagged up close but straight overall, broken into pieces, with short side branches; two wide sealed seams
+  const dot = (x, y, w) => { for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) { const j = ((Math.floor(y) + dy + size * 4) % size) * size + (Math.floor(x) + dx + size * 4) % size; crack[j] = Math.max(crack[j], Math.min(1, Math.max(0, w - Math.hypot(dx, dy) + .6))); } };
+  const line = (x, y, a0, len, w0, jag, gaps, kids) => {
+    let a = a0, d = 0; const p1 = r() * 6.28, p2 = r() * 6.28;
     for (let i = 0; i < len; i++) {
-      a += (r() - .5) * .5; x += Math.cos(a); y += Math.sin(a); const w = w0 * (.45 + .55 * Math.abs(Math.sin(i * .011 + ph)));
-      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
-        const j = ((Math.floor(y) + dy + size * 4) % size) * size + (Math.floor(x) + dx + size * 4) % size;
-        crack[j] = Math.max(crack[j], Math.min(1, Math.max(0, w - Math.hypot(dx, dy) + .6)));
-      }
+      d = d * .985 + (r() - .5) * .035; a = a0 + d + (r() - .5) * jag; x += Math.cos(a); y += Math.sin(a);
+      if (gaps && Math.sin(i * .012 + p1) + .45 * Math.sin(i * .047 + p2) < -.75) continue;
+      dot(x, y, w0 * (.55 + .45 * Math.abs(Math.sin(i * .009 + p1))) * Math.min(1, (len - i) / 40, (i + 8) / 40));
+      if (kids && r() < .004) line(x, y, a0 + (r() < .5 ? 1 : -1) * (.5 + r() * .6), 30 + r() * 110, w0 * .6, jag, 0, 0);
     }
-  }
+  };
+  for (let k = 0; k < 7; k++) line(r() * size, r() * size, Math.PI / 2 + (r() - .5) * .08, 300 + r() * 700, .95, 1.1, 1, 1); // along the lanes
+  for (let k = 0; k < 5; k++) line(r() * size, r() * size, (r() - .5) * .1, 150 + r() * 450, .9, 1.1, 1, 1); // across
+  for (let k = 0; k < 2; k++) line(r() * size, r() * size, Math.PI / 2, size, 2.1, .25, 0, 0); // sealed seams
   for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i++) {
     const u = x / size, v = y / size, st = n4(u, v) * .6 + r() * .4, big = n1(u, v) * .5 + n2(u, v) * .3 + n3(u, v) * .2;
-    H[i] = st * .55 + n7(u, v) * .25 + big * .8 - crack[i] * .9;
+    H[i] = st * .55 + n7(u, v) * .25 + big * .8 - crack[i] * .35; // shallow, so a crack reads as a dark line and not a groove with lit edges
     A[i * 4] = 255 * Math.min(1, st * .75 + n7(u, v) * .25); A[i * 4 + 1] = 255 * crack[i];
     A[i * 4 + 2] = 255 * big; A[i * 4 + 3] = 255 * (n5(u, v) * .6 + n6(u, v) * .28 + n3(u, v) * .12);
   }
@@ -321,14 +325,14 @@ export function canvasTex(w, h, draw, srgb = true) {
 /** Skip scenery copies that are out of sight: for each wrapped, instanced scenery mesh with a far limit (small details: 450 m),
  *  keep only the copies within that distance ahead or just behind, so the phone doesn't process their vertices at all.
  *  userData.cull.near / .min split a detailed and a light version of the same copies by distance. */
-export function cullWrapped(root, at, behind) {
+export function cullWrapped(root, at, behind, ls = 1) { // ls: share of each detailed range kept (lower detail level)
   root.traverse(o => {
     const c = o.userData.cull, mt = o.material; if (!c || !o.isInstancedMesh || o.instanceMatrix.usage === T.DynamicDrawUsage) return;
     const wr = mt.userData?.wrap?.value ?? mt.uniforms?.uWrap?.value; if (!wr || !wr.x) return;
     let far = mt.userData?.far || mt.uniforms?.uFar?.value || 0; if (!far && o.layers.mask === 4) far = 450; if (!far) return;
     const iC = o.geometry.attributes.iC; if (!c.m) { c.m = o.instanceMatrix.array.slice(); c.c = iC?.array.slice(); c.n = o.count; }
     const L = wr.x, back = Math.max(wr.y, behind) + 20, M = o.instanceMatrix.array, C = iC?.array; let k = 0;
-    for (let i = 0; i < c.n; i++) { const d = ((c.s[i] - at) % L + L) % L; const near = c.near ?? 1e9, min = c.min ?? -1; if ((d < far + 80 && d < near && d >= min) || (d > L - back && min < 0)) { M.set(c.m.subarray(i * 16, i * 16 + 16), k * 16); if (C) C.set(c.c.subarray(i * 3, i * 3 + 3), k * 3); k++; } }
+    for (let i = 0; i < c.n; i++) { const d = ((c.s[i] - at) % L + L) % L; const near = c.near ? c.near * ls : 1e9, min = c.min != null ? c.min * ls : -1; if ((d < far + 80 && d < near && d >= min) || (d > L - back && min < 0)) { M.set(c.m.subarray(i * 16, i * 16 + 16), k * 16); if (C) C.set(c.c.subarray(i * 3, i * 3 + 3), k * 3); k++; } }
     o.count = k; o.instanceMatrix.needsUpdate = true; if (iC) iC.needsUpdate = true;
   });
 }
