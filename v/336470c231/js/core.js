@@ -91,7 +91,7 @@ export function uber(o = {}) {
           else { float s=uBend.z-hw.z; vec3 wc=mc; if(night){ wc=hw.y<1.?vec3(.05,.035,.03):vec3(.012); } if(night&&uMirC>.5){ wc=hw.y<1.?vec3(.05,.035,.03):vec3(.012); wc+=step(3.,hw.y)*step(.68,th(floor(vec2(s*.35,hw.y*.32))))*vec3(1.,.75,.45)*.35*step(.3,fract(hw.y*.32)); wc+=vec3(1.,.55,.2)*3.*step(abs(hw.y-9.2),.35)*step(mod(s,40.),1.6); wc+=vec3(1.,.5,.1)*step(abs(hw.y-.72),.09)*step(mod(s,5.),.4); } else if(!night&&hw.y<7.&&vWP.x+Rw.x*tw<0.) wc=uMirL*(.7+.6*tn(vec2(s,hw.y)*.6)); mc=mix(mc,wc,exp(-tw*.012)); }
           diffuseColor.rgb=vec3(0.); float Fr=.05+.95*pow(1.-max(dot(-Vw,Nw),0.),5.); totalEmissiveRadiance+=vM.w>7.5?mc*(.07+.88*Fr)+vec3(.004,.005,.007):mc; } // 8: car glass, mostly dark from the front, mirror-like at a glance
         vec3 hv=normalize(upV+normalize(vViewPosition));
-        totalEmissiveRadiance+=vC*vM.x*step(vM.w,2.5)
+        totalEmissiveRadiance+=vC*abs(vM.x)*step(vM.w,2.5)
           +vO*uLamp.rgb*L*(diffuseColor.rgb*(.18+.82*max(dot(normal,upV),0.))*.55
           +pow(max(dot(normal,hv),0.),mix(90.,6.,vM.y))*mix(.5,.04,vM.y));`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
@@ -104,7 +104,12 @@ export function uber(o = {}) {
         clearcoatSpecularIndirect*=mix(vO,1.,.2);
         #endif`);
   };
-  if (o.mark) { const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=.5;'); }; } // marks traffic for the blur pass
+  if (o.mark) { const f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=.5;'); // marks traffic for the blur pass
+    // traffic lamps: negative emission tags brake lamps (5 and .35) and indicators (1.4); iL = (braking 0..1, indicator side -1/0/1) per car
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 iL; varying vec2 vLp;').replace('vO=aO;', 'vLp=iL; vO=aO;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec2 vLp; uniform float uTime;
+      float lampE(float e, float x){ if(e>=0.) return e; float a=-e; if(a>1.2&&a<1.6) return vLp.y*x>.01? a*7.*step(.45,fract(uTime*1.55)) : a*.22; return a*(1.+vLp.x*(a>1.?1.6:7.)); }`).replace('totalEmissiveRadiance+=vC*abs(vM.x)*step(vM.w,2.5)', 'totalEmissiveRadiance+=vC*lampE(vM.x,vL.x)*step(vM.w,2.5)'); }; }
   m.customProgramCacheKey = () => 'uber' + (o.coat ? 'c' : '') + (o.mark ? 'm' : '');
   return m;
 }

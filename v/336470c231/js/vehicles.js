@@ -4,7 +4,8 @@ import { Geo } from './core.js';
 import * as T from 'three';
 const PAINT = { r: .26, m: .3, p: 1 }, GLASS = { c: 0x0a0d12, r: .16, m: .6, p: 8 }, BLK = { c: 0x0b0c0e, r: .62 }, TRIM = { c: 0x16181b, r: .35, m: .2 }, CHR = { c: 0xb8bec6, r: .24, m: 1 };
 const RUB = { c: 0x111214, r: .82 }, LINER = { c: 0x050506, r: .95 }, LAMPH = { c: 0x1a1c20, r: .2, m: .7 };
-const TAIL = { c: 0xff1206, e: 5 }, TAILD = { c: 0x5a0604, r: .1, e: .35 }, HEAD = { c: 0xfff1d8, e: 7 }, DRL = { c: 0xe8f2ff, e: 3.5 }, AMB = { c: 0xff7a10, e: 1.4 }, PLATE = { c: 0xe9ecef, r: .5, e: .12 };
+// negative e: lamps the traffic shader lights per car (brake lamps, indicators); see uber mark in core.js
+const TAIL = { c: 0xff1206, e: -5 }, TAILD = { c: 0x5a0604, r: .1, e: -.35 }, HEAD = { c: 0xfff1d8, e: 7 }, DRL = { c: 0xe8f2ff, e: 3.5 }, AMB = { c: 0xff7a10, e: -1.4 }, PLATE = { c: 0xe9ecef, r: .5, e: .12 };
 /** Join geometries made by Geo.done(); used so the dark liners behind the body don't darken its shading. */
 function join(...gs) { const out = new T.BufferGeometry(); for (const k of ['aO', 'position', 'normal', 'aC', 'aM']) { const n = gs[0].attributes[k].itemSize, arr = new Float32Array(gs.reduce((a, g) => a + g.attributes[k].array.length, 0)); let o = 0; for (const g of gs) { arr.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } out.setAttribute(k, new T.BufferAttribute(arr, n)); } return out; }
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -80,7 +81,7 @@ function car(kind, hi) {
     // tail lights
     const tx = f * W(hl - .15) * .66, ty = br - .1;
     G.box(.42, .12, .06, tx, ty, hl - .07, TAILD).box(.36, .05, .03, tx, ty + .02, hl - .04, TAIL);
-    if (hi) G.box(.12, .03, .03, f * W(hl - .15) * .88, ty - .035, hl - .05, AMB);
+    G.box(.16, .05, .03, f * W(hl - .15) * .86, ty - .045, hl - .05, AMB); // rear indicator, on near and far cars
     // mirrors on the doors
     const mz = C.pillars.length ? Math.min(...C.doors) + .12 : -.35, mw = W(mz);
     G.box(.05, .05, .05, f * (mw + .02), Bl(mz) + .05, mz, BLK).box(.16, .1, .08, f * (mw + .11), Bl(mz) + .08, mz, PAINT);
