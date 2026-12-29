@@ -14,9 +14,9 @@ export function makeRoad() {
   for (let i = 0; i <= rows; i++) { const z = 24 - 1500 * (i / rows) ** 2.1; pos.push(-HALF - .5, 0, z, HALF + .5, 0, z); if (i < rows) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
   const mat = new T.ShaderMaterial({
-    uniforms: { ...U, uWrap: { value: new T.Vector2(0, 0) }, tA: { value: A }, tN: { value: N }, mir: { value: null }, res: { value: new T.Vector2(1, 1) }, wet: { value: 1 }, rain: { value: 1 }, amb: { value: new T.Color() }, px: { value: 0 }, line: { value: new T.Color() }, base: { value: new T.Color() }, cars: { value: Array.from({ length: 12 }, () => new T.Vector4(0, 0, 99, 1)) }, beam: { value: 1 }, tyre2: { value: 1 } },
+    uniforms: { ...U, uWrap: { value: new T.Vector2(0, 0) }, tA: { value: A }, tN: { value: N }, mir: { value: null }, paint: { value: new T.Vector2(1, 1) }, res: { value: new T.Vector2(1, 1) }, wet: { value: 1 }, rain: { value: 1 }, amb: { value: new T.Color() }, px: { value: 0 }, line: { value: new T.Color() }, base: { value: new T.Color() }, cars: { value: Array.from({ length: 12 }, () => new T.Vector4(0, 0, 99, 1)) }, beam: { value: 1 }, tyre2: { value: 1 } },
     vertexShader: `varying vec3 w; ${FOGV} ${BEND} void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; p=viewMatrix*bendW(p,0.); fd=-p.z; gl_Position=projectionMatrix*p; }`,
-    fragmentShader: `varying vec3 w; ${FOGF} uniform vec4 uBend; uniform sampler2D tA,tN,mir; uniform vec2 res; uniform float wet,rain,px,uTime,beam; uniform vec3 amb,line,base,uSun,uSunC; uniform vec4 cars[12]; uniform float tyre2;
+    fragmentShader: `varying vec3 w; ${FOGF} uniform vec4 uBend; uniform sampler2D tA,tN,mir; uniform vec2 res; uniform float wet,rain,px,uTime,beam; uniform vec2 paint; uniform vec3 amb,line,base,uSun,uSunC; uniform vec4 cars[12]; uniform float tyre2;
     ${LAMP} ${NOISE}
     vec2 drop(vec2 p,float t){ vec2 i=floor(p),f=fract(p)-.5; float r=h2(i),tt=fract(t*1.4+r*7.); vec2 o=(vec2(h2(i+3.1+floor(t*1.4+r*7.)),h2(i+8.7+floor(t*1.4+r*7.)))-.5)*.5; f-=o; float d=length(f); float a=smoothstep(.06,0.,abs(d-tt*.42))*(1.-tt); return f/max(d,.001)*a; }
     void main(){
@@ -31,7 +31,7 @@ export function makeRoad() {
       float wearP=.5+.5*smoothstep(.2,.55,a.r*.55+b.b*.55-a.g*.6), aw=max(fwidth(w.x),.012);
       float lane=0.; for(int i=-1;i<2;i++) lane=max(lane,smoothstep(.075+aw,.075,abs(w.x-float(i)*3.5)));
       float al=max(fwidth(s),.05); float dash=smoothstep(0.,al,mod(s,20.))*smoothstep(8.+al,8.,mod(s,20.)); dash=mix(dash,.4,smoothstep(3.,9.,al));
-      float edge=smoothstep(.09+aw,.09,abs(abs(w.x)-7.15)); float mark=max(lane*dash,edge)*wearP;
+      float edge=smoothstep(.09+aw,.09,abs(abs(w.x)-7.15)); float mark=max(lane*dash*paint.y,edge*paint.x)*wearP; // paint: how strong each map's edge line and dashes are
       col=mix(col,line*(.8+.3*a.r),mark);
       float pud=smoothstep(.5,.66,m.a*.75+b.a*.4+tyre*.05-abs(w.x)*.002)*(1.-mark*.5); float film=wet*(.55+.45*pud);
       float rough=mix(.62,.05,clamp(film*.45+pud*wet*.6,0.,1.));

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { U, LOOP, uber, scatter, Geo } from './core.js';
+import { U, LOOP, uber, scatter, Geo, cullWrapped } from './core.js';
 import { Pipeline } from './post.js';
 import { MAPS, LIST, loadMap, LANES, HALF, makeRoad, makeDome, makeRain, bakeSky } from './maps.js';
 import { TYPES, wheelGeo } from './vehicles.js';
@@ -31,7 +31,7 @@ function setMap(id) {
   if (world) { root.remove(world, dome); world.traverse(o => { o.geometry?.dispose(); const m = o.material; if (m) { m.map?.dispose(); for (const u of Object.values(m.uniforms || {})) if (u?.value?.isTexture) u.value.dispose(); m.dispose?.(); } }); sky.dispose(); pools.forEach(p => { root.remove(p.m); p.m.geometry.dispose(); }); root.remove(wheels); wheels.geometry.dispose(); }
   world = map.build(); sky = bakeSky(R, map.sky); dome = makeDome(sky.texture, map.low); root.add(world, dome);
   C(U.uFog.value, map.fog); U.uFogD.value = map.fogD; U.uLamp.value.set(...map.lamp); U.uLampP.value.set(...map.lampP); U.uSun.value.set(...map.sun).normalize(); C(U.uSunC.value, map.sunC);
-  u.wet.value = map.wet; u.rain.value = map.rain; C(u.amb.value, map.amb); C(u.line.value, map.line2); C(u.base.value, map.base); u.beam.value = map.beam; rain.visible = !!map.rain;
+  u.wet.value = map.wet; u.paint.value.set(map.edge ?? 1, map.dash ?? 1); u.rain.value = map.rain; C(u.amb.value, map.amb); C(u.line.value, map.line2); C(u.base.value, map.base); u.beam.value = map.beam; rain.visible = !!map.rain;
   scene.fog = new T.FogExp2(new T.Color().setRGB(...map.fog), map.fogD); hemi.color.set(map.hemi[0]); hemi.groundColor.set(map.hemi[1]); hemi.intensity = map.hemi[2];
   sun.color.setRGB(...map.sunC); sun.intensity = map.night ? 0 : 1.5; sun.position.copy(U.uSun.value).multiplyScalar(50); head.intensity = map.night ? 260 : 0;
   // reflections on paint and chrome come from this map's own sky
@@ -45,7 +45,7 @@ function setMap(id) {
   cars.length = 0; warm();
 }
 /** Compile every shader the ride can need (cars near and far, wheels, sparks) now, so nothing stalls mid-ride. */
-function warm() { const hid = [...pools.map(p => p.m), wheels, sparks].filter(o => !o.visible); hid.forEach(o => { o.visible = true; o.count = Math.max(o.count ?? 1, 1); }); try { cam.layers.enableAll(); R.compile(scene, cam); } catch { } hid.forEach(o => { o.visible = false; if (o.isInstancedMesh) o.count = 0; }); cam.layers.set(0); }
+function warm() { cullT = 0; const hid = [...pools.map(p => p.m), wheels, sparks].filter(o => !o.visible); hid.forEach(o => { o.visible = true; o.count = Math.max(o.count ?? 1, 1); }); try { cam.layers.enableAll(); R.compile(scene, cam); } catch { } hid.forEach(o => { o.visible = false; if (o.isInstancedMesh) o.count = 0; }); cam.layers.set(0); }
 let blob; function setBike() { if (bike) { root.remove(bike.g); bike.g.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose?.(); }); } bike = buildBike(S.cur, cfgOf()); root.add(bike.g); st = stats(); dashT = 0; }
 
 // ---------- state ----------
@@ -99,7 +99,7 @@ function update(dt) {
   if (G.mode !== 'crash' && G.mode !== 'over') G.tilt *= Math.exp(-dt * 6);
   if (G.mode !== 'ride') G.wh *= Math.exp(-dt * 5);
   // bends and rises
-  const v = G.v; if ((G.seg -= v * D) < 0) { G.seg = 260 + Math.random() * 420; const c = (Math.random() * 2 - 1); G.tc = Math.sign(c) * Math.abs(c) ** .7 * .00036; G.ty = (Math.random() * 2 - 1) * .00007; }
+  const v = G.v; if ((G.seg -= v * D) < 0) { G.seg = 260 + Math.random() * 420; const c = (Math.random() * 2 - 1); G.tc = Math.sign(c) * Math.abs(c) ** .7 * .00036 * (map.bend ?? 1); G.ty = (Math.random() * 2 - 1) * .00007 * (map.hill ?? 1); }
   if (G.mode === 'menu') { G.tc = .00012; G.ty = 0; } const e = Math.min(1, D * .42); G.cx += (G.tc - G.cx) * e; G.cy += (G.ty - G.cy) * e; G.head += G.cx * 2 * v * D; G.head *= Math.exp(-D * .12);
   G.s = (G.s + v * D) % LOOP; G.shake *= Math.exp(-dt * 4);
   // traffic
@@ -120,10 +120,10 @@ function update(dt) {
 }
 
 // ---------- draw ----------
-const q0 = new T.Quaternion(), p0 = new T.Vector3(), p1 = new T.Vector3(), sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, wm = new T.Matrix4(), wr = new T.Matrix4().makeRotationY(Math.PI), ws = new T.Vector3(), m4 = new T.Matrix4(), q = new T.Quaternion(), eu = new T.Euler(), one = new T.Vector3(1, 1, 1), v3 = new T.Vector3(), col = new T.Color(), vp = new T.Vector2(.5, .5); let fov = 70, run = 0, asp = 1;
+const q0 = new T.Quaternion(), p0 = new T.Vector3(), p1 = new T.Vector3(), sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, wm = new T.Matrix4(), wr = new T.Matrix4().makeRotationY(Math.PI), ws = new T.Vector3(), m4 = new T.Matrix4(), q = new T.Quaternion(), eu = new T.Euler(), one = new T.Vector3(1, 1, 1), v3 = new T.Vector3(), col = new T.Color(), vp = new T.Vector2(.5, .5); let fov = 70, run = 0, asp = 1, cullT = 0;
 function draw(dt, now) {
   const D = dt * G.slow, seat = G.mode === 'menu' && G.seat, inMenu = G.mode === 'menu' && !seat, third = inMenu;
-  U.uBend.value.set(G.cx, G.cy, G.s, 1); U.uTime.value = now % 600; U.uSpeed.value = G.v; run = (run + G.v * D) % 3400; rain.material.uniforms.run.value = run; rain.material.uniforms.px.value = G.x;
+  U.uBend.value.set(G.cx, G.cy, G.s, 1); if ((cullT -= dt) <= 0 && world) { cullT = .25; cullWrapped(world, G.s, third ? 220 : 60); } U.uTime.value = now % 600; U.uSpeed.value = G.v; run = (run + G.v * D) % 3400; rain.material.uniforms.run.value = run; rain.material.uniforms.px.value = G.x;
   dome.rotation.y = G.head; U.uSun.value.set(...map.sun).normalize().applyAxisAngle(v3.set(0, 1, 0), G.head); sun.position.copy(U.uSun.value).multiplyScalar(60);
   // lean follows sideways speed, then the bend
   const tl = clamp(-G.vx * .062 - G.cx * G.v * G.v * .02, -.62, .62); G.lean += (tl - G.lean) * Math.min(1, dt * 8); const fall = G.tilt * (G.dir || 1) * -1.28;

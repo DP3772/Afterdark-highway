@@ -53,7 +53,7 @@ export function uber(o = {}) {
   const m = new (o.coat ? T.MeshPhysicalMaterial : T.MeshStandardMaterial)({ ...(o.coat ? { clearcoat: 1, clearcoatRoughness: .04 } : {}), side: o.side ?? T.FrontSide, envMapIntensity: o.env ?? 1, transparent: !!o.opacity, opacity: o.opacity ?? 1, depthWrite: !o.opacity });
   m.userData.paint = { value: new T.Color(o.paint ?? 0xffffff) };
   m.userData.glow = { value: new T.Color(o.glow ?? 0xffffff) };
-  const wrap = { value: new T.Vector2(o.wrap ? LOOP : 0, o.behind ?? 25) };
+  const wrap = { value: new T.Vector2(o.wrap ? LOOP : 0, o.behind ?? 25) }; m.userData.wrap = wrap; m.userData.far = o.far || 0;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { uWrap: wrap, uPaint: m.userData.paint, uGlow: m.userData.glow, uFar: { value: o.far || 0 } });
     s.vertexShader = s.vertexShader
@@ -89,7 +89,7 @@ export function uber(o = {}) {
       .replace('#include <emissivemap_fragment>', `
         diffuseColor.rgb*=mix(.55,1.,vO); vec3 upV=(viewMatrix*vec4(0.,1.,0.,0.)).xyz; float L=lampAt(vWP,uBend.z);
         if(vM.w>6.5){ vec3 Vw=normalize(vWP-cameraPosition), Nw=normalize((vec4(normal,0.)*viewMatrix).xyz), Rw=reflect(Vw,Nw); Rw=normalize(vec3(Rw.x*.55,Rw.y+.29,Rw.z)); bool night=uLampP.z>0.; vec3 mc=night?mix(vec3(.05,.045,.06),vec3(.006,.009,.018),smoothstep(0.,.5,Rw.y)):mix(uMirH,uMirZ,smoothstep(0.,.6,Rw.y));
-          float rx=abs(Rw.x)<1e-3?(Rw.x<0.?-1e-3:1e-3):Rw.x, tw=max(0.,(sign(rx)*9.-vWP.x)/rx); vec3 hw=vWP+Rw*tw; float td=Rw.y<0.?-vWP.y/Rw.y:1e5; if(td<tw){ vec3 h=vWP+Rw*td; float s=uBend.z-h.z; float ln=step(abs(abs(h.x)-7.15),.12)+step(abs(h.x-3.5*floor(h.x/3.5+.5)),.1)*step(abs(h.x),5.)*step(mod(s,20.),8.); vec3 rc=(night?vec3(.02):mix(uMirL,vec3(.3,.29,.28),.7)*(.8+.35*tn(vec2(h.x,s)*.7)))+uLamp.rgb*lampAt(h,uBend.z)*.09; rc=mix(rc,rc*5.+vec3(.03),min(ln,1.)); mc=mix(mc,rc,exp(-td*.0045)); }
+          float rx=abs(Rw.x)<1e-3?(Rw.x<0.?-1e-3:1e-3):Rw.x, tw=max(0.,(sign(rx)*9.-vWP.x)/rx); vec3 hw=vWP+Rw*tw; float td=Rw.y<0.?-vWP.y/Rw.y:1e5; if(td<tw){ vec3 h=vWP+Rw*td; float s=uBend.z-h.z; float ln=step(abs(abs(h.x)-7.15),.12)+step(abs(h.x-3.5*floor(h.x/3.5+.5)),.1)*step(abs(h.x),5.)*step(mod(s,20.),8.); vec3 rc=(night?uMirH*.04+vec3(.01):mix(uMirL,vec3(.3,.29,.28),.7)*(.8+.35*tn(vec2(h.x,s)*.7)))+uLamp.rgb*lampAt(h,uBend.z)*.09; rc=mix(rc,rc*5.+vec3(.03),min(ln,1.)); mc=mix(mc,rc,exp(-td*.0045)); }
           else { float s=uBend.z-hw.z; vec3 wc=mc; if(night){ wc=hw.y<1.?vec3(.05,.035,.03):vec3(.012); } if(night&&uMirC>.5){ wc=hw.y<1.?vec3(.05,.035,.03):vec3(.012); wc+=step(3.,hw.y)*step(.68,th(floor(vec2(s*.35,hw.y*.32))))*vec3(1.,.75,.45)*.35*step(.3,fract(hw.y*.32)); wc+=vec3(1.,.55,.2)*3.*step(abs(hw.y-9.2),.35)*step(mod(s,40.),1.6); wc+=vec3(1.,.5,.1)*step(abs(hw.y-.72),.09)*step(mod(s,5.),.4); } else if(!night&&hw.y<7.&&vWP.x+Rw.x*tw<0.) wc=uMirL*(.7+.6*tn(vec2(s,hw.y)*.6)); mc=mix(mc,wc,exp(-tw*.0045)); }
           // passed cars, seen from the front: body, dark glass, headlights at night
           float ct=min(td,tw); vec3 cc=mc; vec3 iv=1./vec3(abs(Rw.x)<1e-4?1e-4:Rw.x,abs(Rw.y)<1e-4?1e-4:Rw.y,abs(Rw.z)<1e-4?1e-4:Rw.z);
@@ -263,6 +263,7 @@ export function scatter(geo, mat, items) {
     c.set(o.c ?? 0xffffff); c.toArray(col, i * 3);
   });
   geo.setAttribute('iC', new T.InstancedBufferAttribute(col, 3));
+  m.userData.cull = { s: Float32Array.from(items, o => o.s || 0) };
   m.frustumCulled = false; return m;
 }
 
@@ -310,4 +311,19 @@ export function asphalt(size = 1024) {
 export function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new T.CanvasTexture(c); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+/** Skip scenery copies that are out of sight: for each wrapped, instanced scenery mesh with a far limit (small details: 450 m),
+ *  keep only the copies within that distance ahead or just behind, so the phone doesn't process their vertices at all.
+ *  userData.cull.near / .min split a detailed and a light version of the same copies by distance. */
+export function cullWrapped(root, at, behind) {
+  root.traverse(o => {
+    const c = o.userData.cull, mt = o.material; if (!c || !o.isInstancedMesh || o.instanceMatrix.usage === T.DynamicDrawUsage) return;
+    const wr = mt.userData?.wrap?.value ?? mt.uniforms?.uWrap?.value; if (!wr || !wr.x) return;
+    let far = mt.userData?.far || mt.uniforms?.uFar?.value || 0; if (!far && o.layers.mask === 4) far = 450; if (!far) return;
+    const iC = o.geometry.attributes.iC; if (!c.m) { c.m = o.instanceMatrix.array.slice(); c.c = iC?.array.slice(); c.n = o.count; }
+    const L = wr.x, back = Math.max(wr.y, behind) + 20, M = o.instanceMatrix.array, C = iC?.array; let k = 0;
+    for (let i = 0; i < c.n; i++) { const d = ((c.s[i] - at) % L + L) % L; const near = c.near ?? 1e9, min = c.min ?? -1; if ((d < far + 80 && d < near && d >= min) || (d > L - back && min < 0)) { M.set(c.m.subarray(i * 16, i * 16 + 16), k * 16); if (C) C.set(c.c.subarray(i * 3, i * 3 + 3), k * 3); k++; } }
+    o.count = k; o.instanceMatrix.needsUpdate = true; if (iC) iC.needsUpdate = true;
+  });
 }
