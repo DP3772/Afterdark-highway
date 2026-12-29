@@ -329,6 +329,7 @@ export function cullWrapped(root, at, behind, ls = 1) { // ls: share of each det
   root.traverse(o => {
     const c = o.userData.cull, mt = o.material; if (!c || !o.isInstancedMesh || o.instanceMatrix.usage === T.DynamicDrawUsage) return;
     const wr = mt.userData?.wrap?.value ?? mt.uniforms?.uWrap?.value; if (!wr || !wr.x) return;
+    if (c.long === undefined) { const g = o.geometry; g.boundingBox || g.computeBoundingBox(); c.long = g.boundingBox.max.z - g.boundingBox.min.z > 150; } if (c.long) return; // a piece that itself runs along much of the loop (ground, a long wall) is always kept: its single position says nothing about where it is seen
     let far = mt.userData?.far || mt.uniforms?.uFar?.value || 0; if (!far && o.layers.mask === 4) far = 450; if (!far) return;
     const iC = o.geometry.attributes.iC; if (!c.m) { c.m = o.instanceMatrix.array.slice(); c.c = iC?.array.slice(); c.n = o.count; }
     const L = wr.x, back = Math.max(wr.y, behind) + 20, M = o.instanceMatrix.array, C = iC?.array; let k = 0;
