@@ -75,7 +75,7 @@ export default {
     c+=vec3(1.5,.62,.16)*exp(-sd*3.2)*.9; c+=vec3(2.4,1.2,.4)*exp(-sd*14.);
     float cl=fbm(vec2(az*1.7+1.,el*9.-az*.4)+fbm(vec2(az*3.,el*12.))*.9); float cv=smoothstep(.46,.78,cl)*smoothstep(.03,.2,el);
     vec3 lit=mix(vec3(.3,.16,.3),vec3(1.9,.62,.3),exp(-sd*1.3)); lit+=vec3(1.6,.9,.45)*smoothstep(.5,.56,cl)*(1.-smoothstep(.56,.68,cl))*exp(-sd*1.6); c=mix(c,lit,cv*.85);
-    c+=vec3(26.,15.,6.)*smoothstep(.044,.038,sd);
+    float lr=sd/.044; c+=mix(vec3(26.,15.,6.),vec3(14.,5.,1.4),lr*lr)*smoothstep(.044,.038,sd)+vec3(3.,1.5,.5)*exp(-sd*38.);
     for(int k=0;k<3;k++){ float K=float(k); float side=smoothstep(.28-K*.06,-.55,az)+smoothstep(2.2,3.1,az); float h=(fbm(vec2(az*(3.+K*2.)+K*9.,K))*.42-.07)*side*(1.-K*.26); vec3 mc=mix(vec3(.5,.27,.33),vec3(.12,.085,.14),K*.5); mc=mix(mc,vec3(1.,.42,.2),exp(-sd*1.5)*.5); if(el<h) c=mc*(.85+.3*fbm(vec2(az*40.,el*60.))); }
     c=mix(c,vec3(1.05,.5,.27)*(.55+.6*exp(-abs(az-.42)*1.2)),exp(-el*34.)*.8); gl_FragColor=vec4(c,1.);}`,
   build: oaxaca,

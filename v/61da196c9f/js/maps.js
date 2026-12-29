@@ -14,9 +14,9 @@ export function makeRoad() {
   for (let i = 0; i <= rows; i++) { const z = 24 - 1500 * (i / rows) ** 2.1; pos.push(-HALF - .5, 0, z, HALF + .5, 0, z); if (i < rows) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
   const mat = new T.ShaderMaterial({
-    uniforms: { ...U, uWrap: { value: new T.Vector2(0, 0) }, tA: { value: A }, tN: { value: N }, mir: { value: null }, paint: { value: new T.Vector2(1, 1) }, res: { value: new T.Vector2(1, 1) }, wet: { value: 1 }, rain: { value: 1 }, amb: { value: new T.Color() }, px: { value: 0 }, line: { value: new T.Color() }, base: { value: new T.Color() }, cars: { value: Array.from({ length: 12 }, () => new T.Vector4(0, 0, 99, 1)) }, beam: { value: 1 }, tyre2: { value: 1 } },
+    uniforms: { ...U, uWrap: { value: new T.Vector2(0, 0) }, tA: { value: A }, tN: { value: N }, mir: { value: null }, paint: { value: new T.Vector2(1, 1) }, res: { value: new T.Vector2(1, 1) }, wet: { value: 1 }, rain: { value: 1 }, amb: { value: new T.Color() }, px: { value: 0 }, line: { value: new T.Color() }, base: { value: new T.Color() }, cars: { value: Array.from({ length: 12 }, () => new T.Vector4(0, 0, 99, 1)) }, carH: { value: new Array(12).fill(0) }, beam: { value: 1 }, tyre2: { value: 1 } },
     vertexShader: `varying vec3 w; ${FOGV} ${BEND} void main(){ vec4 p=modelMatrix*vec4(position,1.); w=p.xyz; p=viewMatrix*bendW(p,0.); fd=-p.z; gl_Position=projectionMatrix*p; }`,
-    fragmentShader: `varying vec3 w; ${FOGF} uniform vec4 uBend; uniform sampler2D tA,tN,mir; uniform vec2 res; uniform float wet,rain,px,uTime,beam; uniform vec2 paint; uniform vec3 amb,line,base,uSun,uSunC; uniform vec4 cars[12]; uniform float tyre2;
+    fragmentShader: `varying vec3 w; ${FOGF} uniform vec4 uBend; uniform sampler2D tA,tN,mir; uniform vec2 res; uniform float wet,rain,px,uTime,beam; uniform vec2 paint; uniform vec3 amb,line,base,uSun,uSunC; uniform vec4 cars[12]; uniform float carH[12]; uniform float tyre2;
     ${LAMP} ${NOISE}
     vec2 drop(vec2 p,float t){ vec2 i=floor(p),f=fract(p)-.5; float r=h2(i),tt=fract(t*1.4+r*7.); vec2 o=(vec2(h2(i+3.1+floor(t*1.4+r*7.)),h2(i+8.7+floor(t*1.4+r*7.)))-.5)*.5; f-=o; float d=length(f); float a=smoothstep(.06,0.,abs(d-tt*.42))*(1.-tt); return f/max(d,.001)*a; }
     void main(){
@@ -38,7 +38,10 @@ export function makeRoad() {
       vec2 nn=n.xy*mix(1.,.12,pud*wet)*(.25+near)*(1.-.7*smoothstep(.4,4.,sw)); if(rain>0.&&dist<26.) nn+=(drop(p*3.1,uTime)+drop(p*4.7+9.,uTime+.4))*rain*(.35+pud)*smoothstep(26.,6.,dist);
       vec3 No=normalize(vec3(nn.x*.5,1.,nn.y*.5)), V=normalize(cameraPosition-w);
       col*=mix(1.,.5,wet);
-      float L=lampAt(w,uBend.z); vec3 li=amb+uLamp.rgb*L*(.7+nn.x*.5+nn.y*.5)+uSunC*max(dot(No,uSun),0.);
+      // shadows cast by the sun: each nearby car (and the rider) darkens the road along the sun's direction, as far as its height makes it (nearest point of the swept footprint, found in box-scaled space); only the sun's light is taken away
+      float L=lampAt(w,uBend.z); float ss=1.; vec2 sO=-uSun.xz/max(uSun.y,.12); sO*=min(1.,6./max(length(sO),.001));
+      if(dot(uSunC,vec3(.3,.59,.11))>.03) for(int i=0;i<12;i++){ vec2 o=sO*carH[i]; float ol=length(o); o*=min(1.,9./max(ol,.001)); ol=min(ol,9.); vec2 r=vec2(w.x-cars[i].x,w.z-cars[i].y); float rr=ol+cars[i].w+3.; if(carH[i]<=0.||dot(r,r)>rr*rr) continue; vec2 e=i==0?vec2(.24,.45):cars[i].zw*.9; vec2 on=o/e; float t=clamp(dot(r/e,on)/max(dot(on,on),.001),0.,1.); vec2 q=abs(r-o*t)-e; float dm=length(max(q,0.))+min(max(q.x,q.y),0.); ss*=smoothstep(-.12,.3+.05*ol,dm); }
+      vec3 li=amb+uLamp.rgb*L*(.7+nn.x*.5+nn.y*.5)+uSunC*max(dot(No,uSun),0.)*ss; li*=1.-.3*(1.-ss)*clamp(dot(uSunC,vec3(.3,.59,.11))*1.5,0.,1.);
       float hz=-w.z-1.2, hx=w.x-px; float cone=exp(-pow(hx/max(1.1+hz*.17,.3),2.))*smoothstep(0.,5.,hz)*14./(14.+hz*hz*.028); li+=vec3(1.,.95,.86)*cone*1.7*beam*(.75-nn.y*.9);
       float sh=1.; if(tyre2>.5){ float tx=(w.x-px)*(w.x-px)*90.; sh*=1.-.85*exp(-tx)*(exp(-pow((w.z+.74)/.17,2.))+exp(-pow((w.z-.70)/.18,2.))); } for(int i=0;i<12;i++){ vec2 q=abs(vec2(w.x-cars[i].x,w.z-cars[i].y))-cars[i].zw; float d=length(max(q,0.)); sh*=mix(.12,1.,smoothstep(-.15,.75,d+min(max(q.x,q.y),0.))); }
       vec3 c=col*li*sh;
@@ -49,7 +52,7 @@ export function makeRoad() {
       for(int i=0;i<6;i++){ float k=(float(i)+j)/5.-.42; float wg=1.-abs(k)*1.3; R+=min(textureLod(mir,clamp(uv+off+vec2(0.,k*str),.001,.999),max(rough*4.2-.6,0.)).rgb,vec3(10.))*wg; tw+=wg; }
       R/=tw; float rk=wet*mix(.22+.5*pud,1.,clamp(F*1.25,0.,1.))*(1.-rough*.35);
       c+=R*rk; 
-      vec3 H=normalize(V+uSun); c+=uSunC*pow(max(dot(No,H),0.),mix(160.,14.,rough))*(.05+F)*1.5*sh;
+      vec3 H=normalize(V+uSun); c+=uSunC*pow(max(dot(No,H),0.),mix(160.,14.,rough))*(.05+F)*1.5*sh*ss;
       gl_FragColor=vec4(min(max(fogit(c,1.),vec3(0.)),vec3(2e3)),1.); }`,
   });
   const mesh = new T.Mesh(g, mat); mesh.frustumCulled = false; return mesh;
