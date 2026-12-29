@@ -142,6 +142,17 @@ body[data-mode=crash] #crack{animation:crk 1.3s ease-out forwards}
 .land #panel{padding:10px 12px 12px}
 .land .opts button{padding:8px 10px}.land .st{padding:2px 0;font-size:14px}
 
+
+html.land{--sw:min(380px,calc(var(--cw,100vw) * .42))}
+.land #sheet,.land #go{width:var(--sw)}
+.land #top{right:calc(var(--sw) + 22px + var(--r))}
+@media(min-width:900px){html:not(.land) #top{right:calc(min(430px,48vw) + 40px + var(--r))}}
+.land .wal strong{font-size:19px}.land .xp{width:70px}.land #b-set{padding:0 12px;font-size:15px}
+
+
+.admin-in{display:grid;grid-template-columns:1fr auto;gap:6px}.admin-in input{height:44px;border:0;border-radius:12px;background:rgba(255,255,255,.1);color:inherit;font:inherit;font-size:16px;padding:0 12px;letter-spacing:.3em;-webkit-text-security:disc;-webkit-user-select:text;user-select:text;touch-action:auto;min-width:0}
+.box .admin-in button{height:44px;padding:0 16px;background:rgba(255,255,255,.14);box-shadow:none;font-size:17px}#admin .seg+.seg{margin-top:6px}#admmsg{font-size:15px;color:var(--mut)}#admmsg:empty{display:none}
+
 /* opened from the Home Screen: already full screen, so the button goes away, and the page takes the whole height */
 html.app,html.app.rot{height:100vh}
 html.app .b-full{display:none}
