@@ -9,7 +9,7 @@ const M = {
   alu: { c: 0x92979d, r: .34, m: 1 }, cast: { c: 0x6d7278, r: .48, m: .92 }, dark: { c: 0x2b2e32, r: .5, m: .8 }, chr: { c: 0xe4e8ec, r: .06, m: 1 }, gold: { c: 0x9c7a45, r: .3, m: 1 }, ti: { c: 0x9a8f92, r: .22, m: 1 }, blue: { c: 0x5b6fa8, r: .25, m: 1 }, brz: { c: 0x8a5f3c, r: .3, m: 1 },
   steel: { c: 0x8b9096, r: .26, m: 1 }, carb: { c: 0x0e1013, r: .3, m: .35 }, seat: { c: 0x101012, r: .78 }, tan: { c: 0x5f3319, r: .56 }, tan2: { c: 0x74421f, r: .52 }, lens: { c: 0x0a0d12, r: .03, m: .6 }, red: { c: 0x8d1510, r: .35 },
   tail: { c: 0xff1408, e: 5 }, tailg: { c: 0x5a0605, r: .08, e: .5 }, head: { c: 0xf2f6ff, e: 9 }, drl: { c: 0xf2f6ff, e: 4.5 }, amb: { c: 0xff8410, e: 1.6 }, glow: { e: 4, p: 2 }, dim: { e: 1.4, p: 2 }, mir: { c: 0x000000, r: .06, p: 7 }, fluid: { c: 0x4a3514, r: .12 },
-  lea: { c: 0x1d1c1b, r: .74 }, lea2: { c: 0x3b3d42, r: .66 }, knk: { c: 0x26282c, r: .4, m: .2 }, palm: { c: 0x4a4038, r: .85 }, wht: { c: 0xc9ccd0, r: .5 }, tex: { c: 0x101113, r: .9 },
+  lea: { c: 0x2a2826, r: .52 }, lea2: { c: 0x4b4e54, r: .5 }, knk: { c: 0x30333a, r: .26, m: .25 }, palm: { c: 0x5b4f44, r: .8 }, wht: { c: 0xc9ccd0, r: .5 }, tex: { c: 0x101113, r: .9 },
 };
 const FZ = -.74, RZ = .70, AY = .305, fk = (t, off = 0) => [FZ + .412 * t - off * .911, AY + .911 * t + off * .412]; // a point t metres up the fork: [z, y]
 const xf = (x, y, z, rx = 0, ry = 0, rz = 0) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(1, 1, 1));

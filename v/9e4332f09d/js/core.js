@@ -53,7 +53,7 @@ export function uber(o = {}) {
   const m = new (o.coat ? T.MeshPhysicalMaterial : T.MeshStandardMaterial)({ ...(o.coat ? { clearcoat: 1, clearcoatRoughness: .04 } : {}), side: o.side ?? T.FrontSide, envMapIntensity: o.env ?? 1, transparent: !!o.opacity, opacity: o.opacity ?? 1, depthWrite: !o.opacity });
   m.userData.paint = { value: new T.Color(o.paint ?? 0xffffff) };
   m.userData.glow = { value: new T.Color(o.glow ?? 0xffffff) };
-  const wrap = { value: new T.Vector2(o.wrap ? LOOP : 0, o.behind ?? 25) };
+  const wrap = { value: new T.Vector2(o.wrap ? LOOP : 0, o.behind ?? 25) }; m.userData.wrap = wrap; m.userData.far = o.far || 0;
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U, { uWrap: wrap, uPaint: m.userData.paint, uGlow: m.userData.glow, uFar: { value: o.far || 0 } });
     s.vertexShader = s.vertexShader
@@ -263,6 +263,7 @@ export function scatter(geo, mat, items) {
     c.set(o.c ?? 0xffffff); c.toArray(col, i * 3);
   });
   geo.setAttribute('iC', new T.InstancedBufferAttribute(col, 3));
+  m.userData.cull = { s: Float32Array.from(items, o => o.s || 0) };
   m.frustumCulled = false; return m;
 }
 
@@ -310,4 +311,19 @@ export function asphalt(size = 1024) {
 export function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new T.CanvasTexture(c); if (srgb) t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+
+/** Skip scenery copies that are out of sight: for each wrapped, instanced scenery mesh with a far limit (small details: 450 m),
+ *  keep only the copies within that distance ahead or just behind, so the phone doesn't process their vertices at all.
+ *  userData.cull.near / .min split a detailed and a light version of the same copies by distance. */
+export function cullWrapped(root, at, behind) {
+  root.traverse(o => {
+    const c = o.userData.cull, mt = o.material; if (!c || !o.isInstancedMesh || o.instanceMatrix.usage === T.DynamicDrawUsage) return;
+    const wr = mt.userData?.wrap?.value ?? mt.uniforms?.uWrap?.value; if (!wr || !wr.x) return;
+    let far = mt.userData?.far || mt.uniforms?.uFar?.value || 0; if (!far && o.layers.mask === 4) far = 450; if (!far) return;
+    const iC = o.geometry.attributes.iC; if (!c.m) { c.m = o.instanceMatrix.array.slice(); c.c = iC?.array.slice(); c.n = o.count; }
+    const L = wr.x, back = Math.max(wr.y, behind) + 20, M = o.instanceMatrix.array, C = iC?.array; let k = 0;
+    for (let i = 0; i < c.n; i++) { const d = ((c.s[i] - at) % L + L) % L; const near = c.near ?? 1e9, min = c.min ?? -1; if ((d < far + 80 && d < near && d >= min) || (d > L - back && min < 0)) { M.set(c.m.subarray(i * 16, i * 16 + 16), k * 16); if (C) C.set(c.c.subarray(i * 3, i * 3 + 3), k * 3); k++; } }
+    o.count = k; o.instanceMatrix.needsUpdate = true; if (iC) iC.needsUpdate = true;
+  });
 }
