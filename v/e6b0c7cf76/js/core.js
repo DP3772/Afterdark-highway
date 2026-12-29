@@ -325,14 +325,14 @@ export function canvasTex(w, h, draw, srgb = true) {
 /** Skip scenery copies that are out of sight: for each wrapped, instanced scenery mesh with a far limit (small details: 450 m),
  *  keep only the copies within that distance ahead or just behind, so the phone doesn't process their vertices at all.
  *  userData.cull.near / .min split a detailed and a light version of the same copies by distance. */
-export function cullWrapped(root, at, behind) {
+export function cullWrapped(root, at, behind, ls = 1) { // ls: share of each detailed range kept (lower detail level)
   root.traverse(o => {
     const c = o.userData.cull, mt = o.material; if (!c || !o.isInstancedMesh || o.instanceMatrix.usage === T.DynamicDrawUsage) return;
     const wr = mt.userData?.wrap?.value ?? mt.uniforms?.uWrap?.value; if (!wr || !wr.x) return;
     let far = mt.userData?.far || mt.uniforms?.uFar?.value || 0; if (!far && o.layers.mask === 4) far = 450; if (!far) return;
     const iC = o.geometry.attributes.iC; if (!c.m) { c.m = o.instanceMatrix.array.slice(); c.c = iC?.array.slice(); c.n = o.count; }
     const L = wr.x, back = Math.max(wr.y, behind) + 20, M = o.instanceMatrix.array, C = iC?.array; let k = 0;
-    for (let i = 0; i < c.n; i++) { const d = ((c.s[i] - at) % L + L) % L; const near = c.near ?? 1e9, min = c.min ?? -1; if ((d < far + 80 && d < near && d >= min) || (d > L - back && min < 0)) { M.set(c.m.subarray(i * 16, i * 16 + 16), k * 16); if (C) C.set(c.c.subarray(i * 3, i * 3 + 3), k * 3); k++; } }
+    for (let i = 0; i < c.n; i++) { const d = ((c.s[i] - at) % L + L) % L; const near = c.near ? c.near * ls : 1e9, min = c.min != null ? c.min * ls : -1; if ((d < far + 80 && d < near && d >= min) || (d > L - back && min < 0)) { M.set(c.m.subarray(i * 16, i * 16 + 16), k * 16); if (C) C.set(c.c.subarray(i * 3, i * 3 + 3), k * 3); k++; } }
     o.count = k; o.instanceMatrix.needsUpdate = true; if (iC) iC.needsUpdate = true;
   });
 }
