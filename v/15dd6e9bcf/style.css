@@ -167,7 +167,7 @@ html.desk .row:has([data-set^="side:"]),html.desk .row:has([data-set^="tilt:"]),
 
 
 #gpick{position:fixed;left:calc(16px + var(--l));bottom:calc(14px + var(--b));display:none;gap:4px;background:rgba(9,12,14,.55);padding:4px;border-radius:24px;z-index:3}
-body:is([data-mode=menu],[data-mode=surf][data-surf=menu],[data-mode=skate][data-skate=menu]) #gpick{display:flex}body.seat #gpick{display:none!important}
+body:is([data-mode=menu],[data-mode=surf][data-surf=menu],[data-mode=jets][data-jets=menu]) #gpick{display:flex}body.seat #gpick{display:none!important}
 html:not(.land) #gpick{bottom:auto;top:calc(118px + var(--t))}html.desk #gpick{bottom:calc(48px + var(--b))}
 #gpick button{min-height:40px;padding:0 16px;border-radius:20px;font-size:16px}#gpick [aria-pressed=true]{background:var(--ink);color:#0a0d0f}
 
