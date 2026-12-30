@@ -171,6 +171,10 @@ body:is([data-mode=menu],[data-mode=surf][data-surf=menu],[data-mode=jets][data-
 html:not(.land) #gpick{bottom:auto;top:calc(118px + var(--t))}html.desk #gpick{bottom:calc(48px + var(--b))}
 #gpick button{min-height:40px;padding:0 16px;border-radius:20px;font-size:16px}#gpick [aria-pressed=true]{background:var(--ink);color:#0a0d0f}
 
+
+:is(html.desk,html.mouse) .chips{flex-wrap:wrap;overflow:visible;margin:-2px 0 10px;padding:0}:is(html.desk,html.mouse) #panel .chips button{min-height:36px;padding:0 13px;font-size:15px}
+:is(html.desk,html.mouse) :is(#panel,#s-panel,#j-panel,#j-panel.fix .list,.box>div){scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.45) transparent}
+
 /* opened from the Home Screen: already full screen, so the button goes away, and the page takes the whole height */
 html.app,html.app.rot{height:100vh}
 html.app .b-full{display:none}
