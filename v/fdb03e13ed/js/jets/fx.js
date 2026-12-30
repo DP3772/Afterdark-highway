@@ -27,6 +27,8 @@ export class Fx {
   shot(p, v, life, foe) { const o = this.S[this.bn++ % B]; o.x = p.x; o.y = p.y; o.z = p.z; o.vx = v.x; o.vy = v.y; o.vz = v.z; o.l = life; o.foe = foe; o.hit = null; return o; }
   tips(a, b, on) { [a, b].forEach((p, i) => { const h = this.rib[i].h; h.unshift([p.x, p.y, p.z, on]); if (h.length > RL) h.pop(); }); }
   /** coloured smoke from the wingtips, all the time; none: only a thin white line in hard turns */
+  /** smoke blown back from the wing tips while the jet stands still, to show its colour in the hangar */
+  stream(ps, t) { for (let j = 0; j < 2; j++) { const h = this.rib[j].h; h.length = 0; if (ps) for (let i = 0, p = ps[j]; i < RL; i++) { const s = i / RL; h.push([p.x + Math.sin(i * .16 - t * 5 + j * 2) * s * .28, p.y + s * s * .7 + Math.sin(i * .11 - t * 4 + j) * s * .2, p.z + i * .14, 1]); } } }
   trail(c) { this.smoke = c ? 1 : 0; this.col.value.set(...(c || [1, 1, 1]), c ? .70 : .55); }
   cut() { this.rib.forEach(r => r.h.length = 0); }
   clear() { this.cut(); this.bl.cut(); for (const o of this.P) o.l = 0; for (const o of this.S) o.l = 0; }

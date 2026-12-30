@@ -177,6 +177,8 @@ let alt = null; // the surf game while it is open
 let last = 0, paused = false, pr = 1, slowT = 0, ft = 16, cap = 2, floor = 1, slowN = 0, fastN = 0, settle = 0, fpsT = 0, fpsN = 0;
 // PCs and Chromebooks (mouse or trackpad) start lighter until the player picks a Graphics level: laptops often have small graphics chips
 const desk = matchMedia('(hover: hover) and (pointer: fine)').matches; document.documentElement.classList.toggle('desk', desk);
+// a laptop that calls itself a touch screen still gets the mouse layout once its mouse moves
+const moused = e => { if (e.pointerType !== 'mouse') return; document.documentElement.classList.add('mouse'); removeEventListener('pointermove', moused); }; addEventListener('pointermove', moused);
 const gfx = () => { const d = devicePixelRatio || 1, g = desk && !S.gfxSet ? { start: 1, floor: .7, cap: 1.25, det: 2 } : GFX[S.gfx] || GFX[0]; return { start: Math.min(d, g.start), floor: Math.min(d, g.floor), cap: Math.min(d, g.cap), det: g.det }; };
 /** The part of the screen beside the garage panel, measured from the page: [left, right] in game pixels, or null. */
 let free = null; function measure() { const sh = $('sheet'), tp = $('top'); free = null; if (!view.land || !sh || !sh.offsetWidth || sh.offsetTop > size()[1] * .4) return; const l = tp.offsetLeft - 6, r = sh.offsetLeft - 10; if (r - l > 120) free = [l, r]; }
