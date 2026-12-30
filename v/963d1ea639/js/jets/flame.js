@@ -6,12 +6,12 @@ const NOISE = `float wob(vec3 p,float t){ return sin(p.x*9.+p.z*3.1-t*31.)*sin(p
 const SAFE = `vec3 safe8(vec3 c){ c=vec3(c.r>0.?c.r:0.,c.g>0.?c.g:0.,c.b>0.?c.b:0.); return min(c,vec3(7.5)); }`; // a NaN fails the test and turns into 0
 export function makeFlame(T, r) {
   const g = new T.Group(), S = r / .47, add = { transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, toneMapped: false };
-  const u = { k: { value: 0 }, t: { value: 0 }, ro: { value: r }, rb: { value: r * 1.55 }, L: { value: 7 * S }, S: { value: S }, op: { value: 1 } };
+  const u = { k: { value: 0 }, t: { value: 0 }, ro: { value: r }, rb: { value: r * 1.55 }, L: { value: 7 * S }, S: { value: S }, op: { value: 1 }, uTint: { value: new T.Vector4(1, 1, 1, 0) } };
   // ---- 1. the plume
   const hull = new T.CylinderGeometry(1, 1, 1, 20, 1, false); hull.rotateX(Math.PI / 2); hull.translate(0, 0, .5);
   const plume = new T.Mesh(hull, new T.ShaderMaterial({ ...add, side: T.BackSide, uniforms: u,
     vertexShader: `uniform float rb,L; varying vec3 q; varying vec3 e; void main(){ q=vec3(position.xy*rb*1.013,position.z*L+.004); e=(inverse(modelViewMatrix)*vec4(0.,0.,0.,1.)).xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.); }`,
-    fragmentShader: `precision highp float; varying vec3 q,e; uniform float k,t,ro,rb,L,S; ${NOISE} ${SAFE}
+    fragmentShader: `precision highp float; varying vec3 q,e; uniform float k,t,ro,rb,L,S; uniform vec4 uTint; ${NOISE} ${SAFE}
     #define N 18
     void main(){ vec3 d=q-e; float D=max(length(d),1e-4); d/=D; float dd=max(dot(d.xy,d.xy),1e-7), sn=sqrt(dd), b=dot(e.xy,d.xy), c=dot(e.xy,e.xy)-rb*rb, h=max(b*b-dd*c,0.);
       float t0=max((-b-sqrt(h))/dd,0.), t1=D, dz=abs(d.z)<1e-5?(d.z<0.?-1e-5:1e-5):d.z, za=-e.z/dz, zb=(L-e.z)/dz; t0=max(t0,min(za,zb));
@@ -35,22 +35,22 @@ export function makeFlame(T, r) {
         E+=exp(-x*x*.75)*pow(1.-f,2.5)*mix(vec3(.10,.10,.34)*vi,vec3(.30,.10,.03),hot)*.28*smoothstep(0.,.35*S,z); // soft surroundings
         E+=(1.-out1)*vec3(1.5,.52,.10)*.20*body;
         float edge=smoothstep(rb,rb*.62,rh)*smoothstep(1.,.82,f); sum+=E*isin*edge*ds; }
-      sum*=k*k*(3.-2.*k)*fl/S; float I=max(sum.r,max(sum.g,sum.b)); sum*=1.45/(1.+I*.50); gl_FragColor=vec4(safe8(sum),1.); }` }));
+      sum*=k*k*(3.-2.*k)*fl/S; float I=max(sum.r,max(sum.g,sum.b)); sum*=1.45/(1.+I*.50); sum=mix(sum,uTint.rgb*max(sum.r,max(sum.g,sum.b))*(.75+.25*sum),uTint.w); gl_FragColor=vec4(safe8(sum),1.); }` }));
   // ---- 2. heat on the walls inside: flame-holder, burner tube, petals (the petals' part opens and closes with them)
   const V = [], I = [], sg = 28, prof = [[-2.062, .02], [-2.062, .165], [-2.062, .30], [-2.062, .440], [-1.5, .443], [-.90, .443], [-.80, .405], [-.62, .352], [-.49, .338], [-.25, .356], [-.012, .380]];
   prof.forEach(([z, q], i) => { for (let j = 0; j <= sg; j++) V.push(j / sg, q, z); if (i) for (let j = 0; j < sg; j++) { const a = (i - 1) * (sg + 1) + j, b = a + sg + 1; I.push(a, a + 1, b, a + 1, b + 1, b); } });
   const lin = new T.BufferGeometry(); lin.setAttribute('position', new T.Float32BufferAttribute(V, 3)); lin.setIndex(I);
   const heat = new T.Mesh(lin, new T.ShaderMaterial({ ...add, side: T.DoubleSide, uniforms: u,
     vertexShader: `uniform float S,op; varying vec3 q; varying vec2 c; void main(){ float a=position.x*6.2831853, r=position.y+(position.z>-.95?(position.z+.95)*-.0:0.); r+=(op-.5)*.116*clamp((position.z+.95)/.95,0.,1.); q=vec3(position.x,position.y,position.z); c=vec2(cos(a),sin(a))*position.y; gl_Position=projectionMatrix*modelViewMatrix*vec4(vec3(cos(a)*r,sin(a)*r,position.z)*S,1.); }`,
-    fragmentShader: `precision highp float; varying vec3 q; varying vec2 c; uniform float k,t; ${SAFE}
+    fragmentShader: `precision highp float; varying vec3 q; varying vec2 c; uniform float k,t; uniform vec4 uTint; ${SAFE}
     void main(){ float z=q.z, r=length(c), fl=1.+.06*sin(t*47.)+.05*sin(t*29.+1.); vec3 o; float K=k*k*(3.-2.*k);
       if(z<-2.05){ float ring=exp(-pow((r-.165)/.022,2.))+exp(-pow((r-.300)/.022,2.)), a=q.x*12.+.5, sp=abs(fract(a)-.5)*r*.5236, rad=exp(-pow(sp/.016,2.))*step(.07,r); float G=min(ring+rad+.55*exp(-r*r*260.),1.2);
         o=vec3(.045,.008,.001)*(.22+1.0*G)*exp(-r*1.8)+K*(vec3(2.6,1.25,.40)*(.10+1.15*G))*(.9+.2*sin(c.x*40.+t*50.)*sin(c.y*37.-t*43.)); }
       else { float m=1.-smoothstep(-2.05,-.9,z), out0=smoothstep(-.55,-.01,z), pl=abs(fract(q.x*14.+.25*0.-.0)-.5)*2.; float seam=z>-.9?.45+.55*smoothstep(.02,.16,pl>.5?1.-pl:pl+.5):1.;
         o=vec3(.028,.005,.001)*m+K*mix(vec3(.95,.27,.045),vec3(.30,.062,.010),out0)*(.34+.30*m)*mix(1.,.22,out0*out0)*seam; }
-      gl_FragColor=vec4(safe8(o*fl),1.); }` }));
+      o=mix(o,mix(uTint.rgb,vec3(1.),.25)*max(o.r,max(o.g,o.b)),uTint.w*.7*k); gl_FragColor=vec4(safe8(o*fl),1.); }` }));
   plume.frustumCulled = heat.frustumCulled = false; heat.renderOrder = 6; plume.renderOrder = 7; g.add(heat, plume);
-  return { g, plume, heat,
+  return { g, plume, heat, tint(c) { u.uTint.value.set(...c); },
     set(k, t, open = 1) { const f = x => Number.isFinite(x) ? x : 0; k = Math.min(1, Math.max(0, f(k))); open = Math.min(1, Math.max(0, f(open))); u.k.value = k; u.t.value = f(t) % (Math.PI * 20); u.op.value = open; u.ro.value = r * (.766 + .234 * open); u.L.value = 7 * S * (.30 + .70 * k); plume.visible = k > .01; },
     dispose() { hull.dispose(); lin.dispose(); plume.material.dispose(); heat.material.dispose(); } };
 }
