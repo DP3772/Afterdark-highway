@@ -1,0 +1,12 @@
+// The skateboard: nose along x, wheels on the ground at y = 0.
+import { Kit, M, tone } from './kit.js';
+import { TOP } from './move.js';
+export const DECKS = { maple: { n: 'Maple', c: 0xc99a62, g: 0xb0472f, h: 0xf2e6cf }, night: { n: 'Night bus', c: 0x3a3d47, g: 0x223a66, h: 0xf0b63a }, moss: { n: 'Moss', c: 0xb48c58, g: 0x3f6b4c, h: 0xefe6cf }, sun: { n: 'Late sun', c: 0xd8a45e, g: 0xe8963a, h: 0x7a2140 }, ice: { n: 'Cold front', c: 0xd9d3c4, g: 0x7fb3c8, h: 0x1c2c44 }, gold: { n: 'Gold leaf', c: 0x3a2f28, g: 0xd9b04a, h: 0x15130f } };
+export const WHEELS = { cream: { n: 'Cream', c: 0xf1ecdf }, red: { n: 'Brick red', c: 0xb8432f }, mint: { n: 'Mint', c: 0x86c2a4 }, black: { n: 'Black', c: 0x2b2c30 } };
+const HL = .405, HW = .106, lift = x => Math.max(0, Math.abs(x) - .24) * .32, half = x => { const e = Math.max(0, (Math.abs(x) - (HL - HW)) / HW); return HW * Math.sqrt(Math.max(0, 1 - Math.min(1, e) ** 2.4)); };
+export function deck(mat, kind = 'maple', wheel = 'cream') {
+  const d = DECKS[kind] || DECKS.maple, K = new Kit(), n = 26, m = 4, th = .013, xs = Array.from({ length: n + 1 }, (_, i) => -HL * Math.cos(Math.PI * i / n)), P = (i, j, o) => { const x = xs[i], z = half(x) * (j / m * 2 - 1); return [x, TOP - .004 + lift(x) + (z / HW) ** 2 * .006 - o, z]; };
+  for (let i = 0; i < n; i++) { for (let j = 0; j < m; j++) { K.q(P(i, j + 1, 0), P(i + 1, j + 1, 0), P(i + 1, j, 0), P(i, j, 0), { c: 0x2c2c2f }); const u = (xs[i] + xs[i + 1]) / 2, z = j - 1.5, c = Math.abs(u) < .13 ? (Math.abs(u - z * .025) < .05 ? d.h : d.g) : Math.abs(u) < .27 ? d.g : d.c; K.q(P(i, j, th), P(i + 1, j, th), P(i + 1, j + 1, th), P(i, j + 1, th), { c }); } K.q(P(i, m, th), P(i + 1, m, th), P(i + 1, m, 0), P(i, m, 0), { c: tone(d.c, 1.15) }).q(P(i + 1, 0, th), P(i, 0, th), P(i, 0, 0), P(i + 1, 0, 0), { c: tone(d.c, 1.15) }); }
+  const s = { c: 0xb9bec4, m: M.metal }; for (const q of [-1, 1]) { const x = q * .19; K.box(x - .038, x + .038, TOP - .030, TOP - .016, -.026, .026, s, ''); K.rod([x, TOP - .028, 0], [x, .034, 0], .017, .014, s, 6); K.rod([x, .032, -.068], [x, .032, .068], .011, .011, s, 6); for (const z of [-1, 1]) K.rod([x, .027, z * .070], [x, .027, z * .104], .027, .027, { c: (WHEELS[wheel] || WHEELS.cream).c }, 12).rod([x, .027, z * .104], [x, .027, z * .107], .010, .010, s, 6); }
+  const mesh = K.one(mat); mesh.matrixAutoUpdate = false; mesh.frustumCulled = false; return mesh;
+}

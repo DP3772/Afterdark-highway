@@ -80,7 +80,7 @@ export class Ride {
   tricks(dt, inp, sp) {
     if (this.mode !== 'ride') { this.want = ''; return 0; } const B = this.b, w = this.want; this.want = ''; let T = this.trk;
     if (!T) { if (w === 'turn') T = { k: 'turn', d: .62 / B.popup ** .2 * .9, n: 1 }; else if (w === 'spin') { if (sp < 3) this.note = 'Too slow to spin the board'; else T = { k: 'spin', d: 1.05 * (2.8 / B.turn) ** .5, n: 1, dir: this.lean > .2 ? 1 : -1 }; } else if (w === 'jump' && this.y > this.h * .58 && this.vu > 1.2 && this.tau > -4 && this.tau < .7 && this.tube < .3) return this.launch(), 0; if (!T) return 0; T.t = 0; T.risk = 0; this.trk = T; }
-    else if (w === 'turn' && T.k === 'turn' && T.n === 1) { T.n = 2; T.d *= 1.75; T.t *= 1.75; }
+    else if (w === 'turn' && T.k === 'turn' && T.n === 1) { T.n = 2; T.d *= 1.75; T.t = T.d * (.5 - Math.sin(Math.asin(cl(1 - this.th, -1, 1)) / 3)); } // carries on from the angle already reached
     T.t += dt; const q = Math.min(1, T.t / T.d); T.risk += Math.max(0, (this.steep - 1.02) * 1.6 + (this.load - 2) * .4 + this.tube * .9 + (this.wash > 0 ? .8 : 0) - .15) * dt; if (T.risk > .20 * B.stable) return this.end('fall', 'slip'), 0;
     if (T.k === 'turn') this.th = T.n * sm(q); else this.yaw = T.dir * 2 * Math.PI * sm(q); if (q < 1) return T.k === 'spin' ? Math.sin(Math.PI * q) : 0;
     this.did(T.k === 'spin' ? 'spin' : T.n > 1 ? 'body' : 'turn'); if (T.k === 'turn' && T.n === 1) this.sw ^= 1; this.th = this.yaw = 0; this.trk = null; return 0;
