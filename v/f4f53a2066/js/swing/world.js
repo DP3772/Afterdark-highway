@@ -1,0 +1,36 @@
+// The whole scene in motion: the city, the hero, the camera behind him, and everything that shows speed.
+import * as T from 'three';
+import { Stage } from './stage.js';
+import { Hero } from './hero.js';
+import { Moves } from './moves.js';
+import { Fly, HIP } from './fly.js';
+import { Blur, Wind, Ring } from './fx.js';
+const cl = (x, a, b) => Math.min(b, Math.max(a, x)), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), sm = x => { x = cl(x, 0, 1); return x * x * (3 - 2 * x); }, near = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+export class World extends Stage {
+  constructor(R, P, HI) { super(R, P); this.hero = new Hero(this.u, HI); this.scene.add(this.hero.g); this.moves = new Moves(this.hero); this.blur = new Blur(P); this.wind = new Wind(this.u); this.ring = new Ring(); this.scene.add(this.wind.m, this.ring.m); this.cut = 1; this.lookT = 9; this.tp = V(); this.rd = 4; this.orb = 0; this.rollK = 0; this.zoom = 1; this.jolt = 0; }
+  async go(spec, tick, st) { await this.open(spec, tick); this.fly = new Fly(this.town.solid, st); this.town.solid.start = spec.start; this.back0(); }
+  /** to the place where a stay in this city begins */
+  back0() { const s = this.town.spec, f = this.fly; f.reset(...s.start, s.face || 0); f.in.yaw = s.face || 0; f.in.pit = -.08; this.moves.reset(); this.cut = 1; }
+  detail(d) { super.detail(d); this.hero?.detail(d < 1); }
+  /** the thumb or the mouse turns the view */
+  look(dx, dy) { const i = this.fly.in; i.yaw += dx; i.pit = cl(i.pit + dy, -1.35, 1.2); this.lookT = 0; }
+  react(e) { this.moves.react(e, this.fly); if (e.k === 'land') this.jolt = Math.max(this.jolt, cl(e.v / 40, 0, .22)); else if (e.k === 'wall') this.jolt = Math.max(this.jolt, .05); else if (e.k === 'catch') this.tugT = .35; }
+  step(dt, heard) { this.time += dt; const f = this.fly; this.life.step(dt, this.cam); this.follow(dt); f.step(dt); for (const e of f.ev) { this.react(e); heard?.(e); } f.ev.length = 0; this.moves.update(dt, f); this.camera(dt); this.wind.step(dt, f.v); if (!this.view) this.aim(dt); this.dt = dt; }
+  /** the view turns by itself towards the way he flies, unless you hold it */
+  follow(dt) {
+    const f = this.fly, i = f.in, v = f.v, h = Math.hypot(v.x, v.z), go = Math.atan2(v.x, -v.z); this.lookT += dt; const k = this.held ? 0 : sm((this.lookT - .5) / 1.1); if (!k) return; let r = 0, to = go, p = -.10; if (f.mode === 'wall') { const on = Math.hypot(i.x, i.y) > .2; to = Math.atan2(-f.n.x, f.n.z); r = on ? .5 : 0; p = v.y > 3 ? .42 : -.05; } else if (f.mode === 'run') { r = h > 2 ? .55 + Math.abs(i.x) * 1.3 : 0; p = -.12; } else { r = h > 6 ? .7 + h * .035 : 0; const a = Math.atan2(v.y, Math.max(h, 5)); p = f.mode === 'swing' ? -.06 + a * .22 : f.mode === 'sail' ? -.20 : -.10 + a * (a < 0 ? .42 : .18); if (f.in.dive && v.y < -8) p = -.85; }
+    const d = near(i.yaw, to); if (Math.abs(d) < 2.6) i.yaw += d * (1 - Math.exp(-dt * r * k)); i.pit += (p - i.pit) * (1 - Math.exp(-dt * 1.5 * k));
+  }
+  /** behind him, further back when fast; it never stands in a wall */
+  camera(dt) {
+    const f = this.fly, C = this.cam, i = f.in, k = u => this.cut ? 1 : 1 - Math.exp(-dt * u), sp = f.speed, tall = this.asp < 1, S = this.town.solid; if (this.view) return this.show(dt); const fast = sm((sp - 10) / 36), want = (tall ? 6.2 : 4.3) + fast * 2.1 + (f.mode === 'sail' ? 3.2 : 0) + (f.mode === 'wall' ? .6 : 0); const at = f.p.clone(); at.y += .62 + (f.mode === 'sail' ? .9 : 0); if (this.cut) this.tp.copy(at); const d = at.clone().sub(this.tp), q = k(13); this.tp.x += d.x * q; this.tp.z += d.z * q; this.tp.y += d.y * k(f.mode === 'run' ? 11 : 14); const lag = this.tp.distanceTo(at); if (lag > 2.6) this.tp.lerp(at, 1 - 2.6 / lag);
+    const cp = Math.cos(i.pit), dir = V(Math.sin(i.yaw) * cp, Math.sin(i.pit), -Math.cos(i.yaw) * cp), up = .42 + (tall ? .5 : 0), o = this.tp, e = V(o.x - dir.x * want, o.y - dir.y * want + up, o.z - dir.z * want), b = e.clone().sub(o), l = b.length(); b.multiplyScalar(1 / l); const hit = S.ray(o.x, o.y, o.z, b.x, b.y, b.z, l + .5); let far = hit ? Math.max(.7, hit.t - .42) : l; /* corners beside the line of sight count as well */ for (const s of [-.16, .16]) { const c = Math.cos(s), n = Math.sin(s), h2 = S.ray(o.x, o.y, o.z, b.x * c - b.z * n, b.y, b.z * c + b.x * n, l + .3); if (h2) far = Math.min(far, Math.max(.9, h2.t / .97)); } this.rd = this.cut || far < this.rd ? this.rd + (far - this.rd) * k(26) : this.rd + (far - this.rd) * k(3.2); if (this.cut) this.rd = far; if (hit && this.rd > hit.t - .25) this.rd = Math.max(.5, hit.t - .25); C.position.copy(o).addScaledVector(b, this.rd); const fl = S.floor(C.position.x, C.position.z, C.position.y + .6).y + .38; if (C.position.y < fl) C.position.y = fl;
+    this.jolt *= Math.exp(-dt * 7); const j = this.jolt + sm((sp - 34) / 22) * .012, t = this.time; C.position.y += Math.sin(t * 47) * j - this.jolt * .6; C.position.x += Math.sin(t * 39) * j * .6; const tx = o.clone().addScaledVector(dir, 9); tx.y += up * .55; let ro = 0; if (f.mode === 'swing') { const s = V(Math.cos(i.yaw), 0, Math.sin(i.yaw)), g = f.a.clone().sub(f.p).normalize(); ro = g.dot(s) * .16; } else if (f.mode === 'sail') ro = (f.bank || 0) * .14; this.rollK += (ro - this.rollK) * k(3); C.up.set(Math.cos(i.yaw) * this.rollK, 1, Math.sin(i.yaw) * this.rollK).normalize(); C.lookAt(tx);
+    const fov = ((tall ? 74 : 58) + fast * 20 + (this.tugT > 0 ? 2 : 0)) * this.zoom; this.tugT = Math.max(0, (this.tugT || 0) - dt); C.fov = this.cut ? fov : C.fov + (fov - C.fov) * k(3.2); this.hero.g.visible = C.position.distanceTo(f.p) > .95; this.cut = 0;
+  }
+  /** the ledge in the middle of the view */
+  aim(dt) { const f = this.fly; if ((this.aimT = (this.aimT || 0) - dt) <= 0) { this.aimT = .09; if (f.mode !== 'zip') { const d = V(); this.cam.updateMatrixWorld(); this.cam.getWorldDirection(d); d.y += .03; f.ledge(this.cam.position, d.normalize()); } } this.ring.step(dt, f.mode === 'zip' ? null : f.mark, this.asp, .05); }
+  /** the menu: he sits on his ledge and the camera goes round him slowly */
+  show(dt) { const f = this.fly, C = this.cam, w = this.asp > 1, v = this.view; this.ring.m.visible = false; if (!this.hold) this.sway = (this.sway || 0) + dt; this.rest = Math.max(0, (this.rest || 0) - dt); if (!this.hold && !this.rest) this.orb += (v.orb + .22 * Math.sin(this.sway * .15) - this.orb) * (1 - Math.exp(-dt * .9)); const a = f.face + this.orb, d = (w ? v.d : v.d * 1.5), at = f.p.clone(); at.y += v.y || .1; C.position.set(at.x + Math.sin(a) * d, at.y + (v.h || .3), at.z - Math.cos(a) * d); const g = this.town.solid.floor(C.position.x, C.position.z, C.position.y + 1).y + .3; if (C.position.y < g) C.position.y = g; C.up.set(0, 1, 0); C.fov = w ? 42 : 50; C.lookAt(at); C.updateMatrixWorld(); const q = V(1, 0, 0).applyQuaternion(C.quaternion); if (w) C.lookAt(at.addScaledVector(q, (this.menuX ?? 1) * d * .26)); else { at.y -= (this.menuY ?? .9) * d * .2; C.lookAt(at); } this.hero.g.visible = true; this.cut = 1; }
+  draw(o = {}) { const n = this.det > 1 ? 9 : this.det ? 6 : 0, cut = this.cut || this.jump; this.jump = 0; super.draw(this.fly.p, n && !this.view ? { first: () => this.blur.draw(this.scene, this.cam, this.dt || 1 / 60, cut, n), ...o } : o); }
+}

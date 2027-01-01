@@ -17,7 +17,11 @@ export const load = who => HAVE[who]?.hi ? Promise.resolve(HAVE[who]) : (HAVE[wh
 const WHITE = new T.DataTexture(new Uint8Array([219, 219, 219, 255]), 1, 1); WHITE.needsUpdate = true;
 const ORDER = ['body', 'top', 'pants', 'shoes', 'hat', 'hair', 'hood', 'eyes'];
 const VS = `attribute vec4 bi,bw,ex; uniform vec4 dq[${N * 2}]; uniform vec3 thA[2],thB[2],uSway,uF; uniform vec4 yy; uniform float time,uGust,uFold; varying vec3 vN,vP,vR; varying vec2 vU; varying vec4 vX;
-  void main(){ vec3 P=position.xyz*2.+vec3(-.75,-.05,-.45), n0=normalize(normal.xyz); vR=P; vU=uv; vX=ex; ivec4 b=ivec4(bi)*2; vec4 q0=dq[b.x],r=q0*bw.x,d=dq[b.x+1]*bw.x; for(int k=1;k<4;k++){ int i=k==1?b.y:k==2?b.z:b.w; float w=k==1?bw.y:k==2?bw.z:bw.w; if(w>0.){ w*=dot(q0,dq[i])<0.?-1.:1.; r+=dq[i]*w; d+=dq[i+1]*w; } } float l=1./length(r); r*=l; d*=l;
+  void main(){ vec3 P=position.xyz*2.+vec3(-.75,-.05,-.45), n0=normalize(normal.xyz); vR=P; vU=uv; vX=ex;
+    #if PART == 1
+      P.y+=uFold*.120*smoothstep(yy.y,yy.x-.05,P.y)*smoothstep(-.15,.05,P.z)*step(abs(P.x),yy.w); /* sitting low, the front of the shirt gathers over the belt */
+    #endif
+    ivec4 b=ivec4(bi)*2; vec4 q0=dq[b.x],r=q0*bw.x,d=dq[b.x+1]*bw.x; for(int k=1;k<4;k++){ int i=k==1?b.y:k==2?b.z:b.w; float w=k==1?bw.y:k==2?bw.z:bw.w; if(w>0.){ w*=dot(q0,dq[i])<0.?-1.:1.; r+=dq[i]*w; d+=dq[i+1]*w; } } float l=1./length(r); r*=l; d*=l;
     vec3 p=P+2.*cross(r.xyz,cross(r.xyz,P)+r.w*P)+2.*(r.w*d.xyz-d.w*r.xyz+cross(r.xyz,d.xyz)); vec3 n=n0+2.*cross(r.xyz,cross(r.xyz,n0)+r.w*n0);
     #if PART == 1
       /* the shirt hangs free below the chest: it swings, flutters, and lies over the thighs */
@@ -27,7 +31,7 @@ const VS = `attribute vec4 bi,bw,ex; uniform vec4 dq[${N * 2}]; uniform vec3 thA
     #endif
     vec4 w=modelMatrix*vec4(p,1.); vN=n; vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w;
     #if PART == 1
-      { /* the hem always lies over the trousers */ vec4 q=projectionMatrix*viewMatrix*vec4(w.xyz+normalize(cameraPosition-w.xyz)*(.034*smoothstep(yy.x+.12,yy.x+.03,P.y)+uFold*.07*smoothstep(yy.y+.05,yy.x+.10,P.y))*step(abs(P.x),yy.w),1.); gl_Position.z=q.z/q.w*gl_Position.w; }
+      { /* the hem always lies over the trousers */ vec4 q=projectionMatrix*viewMatrix*vec4(w.xyz+normalize(cameraPosition-w.xyz)*(.034*smoothstep(yy.x+.12,yy.x+.03,P.y)+uFold*.11*smoothstep(yy.y+.05,yy.x+.10,P.y))*step(abs(P.x),yy.w),1.); gl_Position.z=q.z/q.w*gl_Position.w; }
     #endif
   }`;
 const FS = `varying vec3 vN,vP,vR; varying vec2 vU; varying vec4 vX; uniform sampler2D tSkin; uniform vec3 cA,cB; uniform vec4 yy; uniform float uHood; ${NOISE} ${LIGHT}

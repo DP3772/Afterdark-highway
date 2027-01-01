@@ -1,0 +1,12 @@
+// Halyard's suits, each to a design of our own. a main cloth, b second cloth, c trousers, d trim and badge, h helmet, g neck warmer and gloves, r rope and pennants, v visor; pat the way it is cut (numbers in hero.js), sh shine, gl light of its own at night
+export const SUITS = {
+  harbor: { n: 'Harbor', about: 'Halyard\'s first storm jacket, cut from sailcloth', a: 0x1f6f78, b: 0x123a46, c: 0xb39a6c, d: 0xf2e6c8, h: 0xe9e0cb, g: 0x1b2a30, r: 0xf0792a, v: [1, .62, .22], pat: 0, sh: .1, gl: 0, cost: 0, lvl: 1 },
+  monsoon: { n: 'Monsoon', about: 'A slick raincoat that shines when the streets are wet', a: 0xf0b81e, b: 0xd99a10, c: 0x1d2b3d, d: 0x1d2b3d, h: 0xf0b81e, g: 0x1d2b3d, r: 0xe9f0ef, v: [.35, .75, 1], pat: 1, sh: .75, gl: 0, cost: 900, lvl: 1 },
+  regatta: { n: 'Regatta', about: 'Panels sewn like a racing sail', a: 0xf1e9d6, b: 0x2f6b4a, c: 0x3b3f3a, d: 0xe79a2e, h: 0xf1e9d6, g: 0x2f6b4a, r: 0xe79a2e, v: [1, .78, .40], pat: 2, sh: .2, gl: 0, cost: 1800, lvl: 3 },
+  lamplighter: { n: 'Lamplighter', about: 'Black wool with seams that glow after dark', a: 0x24211f, b: 0x3a2f26, c: 0x1b1a1a, d: 0xffb347, h: 0x24211f, g: 0x3a2f26, r: 0xffc566, v: [1, .72, .30], pat: 3, sh: .05, gl: 1, cost: 2800, lvl: 5 },
+  northwind: { n: 'Northwind', about: 'Quilted white for high, cold roofs', a: 0xe9eef2, b: 0x9fc4d8, c: 0x5b7f95, d: 0x2d5d78, h: 0xf4f7f9, g: 0x9fc4d8, r: 0x59c3e6, v: [.55, .80, 1], pat: 4, sh: .25, gl: 0, cost: 4000, lvl: 7 },
+  verdigris: { n: 'Verdigris', about: 'Copper plates that have met the sea air', a: 0x9c5a33, b: 0x4f9c86, c: 0x2c3a38, d: 0xe0a070, h: 0x9c5a33, g: 0x2c3a38, r: 0x6fd1b4, v: [.55, 1, .80], pat: 5, sh: .8, gl: 0, cost: 5600, lvl: 9 },
+  ferry: { n: 'Night Ferry', about: 'Midnight blue with bands that catch every light', a: 0x141b3c, b: 0x0d1128, c: 0x0f1430, d: 0xdfe6ee, h: 0x1a2450, g: 0x0d1128, r: 0xb8c7ff, v: [.62, .55, 1], pat: 6, sh: .35, gl: .6, cost: 7500, lvl: 11 },
+  kiln: { n: 'Kiln', about: 'White clay, mended with lines of gold', a: 0xe9e2d4, b: 0xb9a78c, c: 0x3a4a3f, d: 0xd9a032, h: 0xe9e2d4, g: 0x3a4a3f, r: 0xd9a032, v: [1, .80, .35], pat: 7, sh: .45, gl: .35, cost: 9800, lvl: 13 },
+  tidepool: { n: 'Tidepool', about: 'Colors that shift like the inside of a shell', a: 0x2c8f86, b: 0x5a3f9c, c: 0x1e2e45, d: 0xbdf5e4, h: 0x2c8f86, g: 0x1e2e45, r: 0xbdf5e4, v: [.80, .55, 1], pat: 8, sh: .9, gl: .25, cost: 13000, lvl: 15 },
+};
