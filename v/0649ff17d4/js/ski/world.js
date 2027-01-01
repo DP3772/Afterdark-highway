@@ -11,7 +11,7 @@ export class World extends Stage {
   async load() { await Promise.all([super.load(), Skier.load()]); this.skier = new Skier(this.u); this.skier.equip('switchback', 'ember'); this.scene.add(this.skier.g); this.moves = new Moves(this.skier); this.ride = new Ride(this.woods); this.powder = new Powder(this.u); this.scene.add(this.powder.mesh); this.cp = V(); this.cl = V(); this.cut = 1; this.orb = .55; }
   detail(d) { super.detail(d); this.skier?.detail(d < 1); if (this.powder) this.powder.am = d < 1 ? .5 : 1; }
   step(dt) {
-    this.time += dt; const r = this.ride; r.step(dt); this.moves.update(dt, r); this.marks(r); this.powder.ride(r, this.moves, dt); this.powder.update(dt); this.camera(dt); this.sky.ta = 0;
+    this.time += dt; const r = this.ride; r.step(dt); this.moves.update(dt, r); { const u = this.skier.u.uUp; u.value += ((r.idle ? 1 : 0) - u.value) * (this.cut ? 1 : 1 - Math.exp(-dt * 7)); } this.marks(r); this.powder.ride(r, this.moves, dt); this.powder.update(dt); this.camera(dt); this.sky.ta = 0;
   }
   /** what you see of a landing, a fall or a jump */
   react(e) { const r = this.ride, P = this.powder, soft = 1; if (e.k === 'land') { const k = cl(e.v / 13, .1, 1.3); P.burst(r.x, r.gy, -r.s, r.vx, -r.vs, 8 + 34 * k, .8 + 2.4 * k); this.jolt = Math.max(this.jolt || 0, .02 + .09 * k); } else if (e.k === 'bail' || e.k === 'thump') { P.burst(r.x, r.gy, -r.s, r.vx, -r.vs, e.k === 'bail' ? 22 : 14, 2.2); this.jolt = .12; } else if (e.k === 'pop') P.burst(r.x, r.gy, -r.s, r.vx * .6, -r.vs * .6, 8, .8); void soft; }

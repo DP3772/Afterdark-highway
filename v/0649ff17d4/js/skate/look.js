@@ -51,10 +51,10 @@ export function sky() {
 }
 export class Shadow {
   constructor(n = 1536) { this.n = n; this.rt = new T.WebGLRenderTarget(n, n, { depthTexture: new T.DepthTexture(n, n, T.UnsignedIntType) }); this.cam = new T.OrthographicCamera(-1, 1, 1, -1, .1, 80); U.sm.value = this.rt.depthTexture; U.spx.value = 1 / n; }
-  draw(R, scene, hide, x, y, w = 15) {
+  draw(R, scene, hide, x, y, w = 15, people = []) {
     const c = this.cam, d = U.sunD.value; c.left = -w; c.right = w; c.top = 8.5; c.bottom = -8.5; c.position.set(x, y, -3).addScaledVector(d, 40); c.up.set(0, 1, 0); c.lookAt(x, y, -3); c.updateMatrixWorld(); // steps of a whole dot, so edges do not swim
     c.updateProjectionMatrix(); U.sM.value.copy(c.projectionMatrix).multiply(c.matrixWorldInverse); const st = 2 / this.n; const p0 = new T.Vector4(0, 0, 0, 1).applyMatrix4(U.sM.value); const dx = Math.round(p0.x / st) * st - p0.x, dy = Math.round(p0.y / st) * st - p0.y; c.projectionMatrix.elements[12] += dx; c.projectionMatrix.elements[13] += dy; c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); U.sM.value.copy(c.projectionMatrix).multiply(c.matrixWorldInverse);
-    hide.forEach(m => { m.wasV = m.visible; m.visible = false; }); scene.overrideMaterial = depth; const t = U.sm.value; U.sm.value = null; R.setRenderTarget(this.rt); R.clear(); R.render(scene, c); U.sm.value = t; scene.overrideMaterial = null; hide.forEach(m => { m.visible = m.wasV; });
+    hide = [...hide, ...people.map(p => p.mesh)]; hide.forEach(m => { m.wasV = m.visible; m.visible = false; }); scene.overrideMaterial = depth; const t = U.sm.value; U.sm.value = null; R.setRenderTarget(this.rt); R.clear(); R.render(scene, c); scene.overrideMaterial = null; /* people bend, so they bring a shadow shape of their own */ const ac = R.autoClear; R.autoClear = false; for (const p of people) if (p.h) R.render(p.cast, c); R.autoClear = ac; U.sm.value = t; hide.forEach(m => { m.visible = m.wasV; });
   }
 }
 export const picture = (P, scene, cam, o = {}) => drawLook(P, scene, cam, { sky: { expo: 1.02 }, sat: .90, bloom: .05 + .10 * U.night.value, time: U.time.value, ...o });
