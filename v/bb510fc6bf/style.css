@@ -167,7 +167,7 @@ html.desk .row:has([data-set^="side:"]),html.desk .row:has([data-set^="tilt:"]),
 
 
 #tohall{position:fixed;left:calc(16px + var(--l));bottom:calc(14px + var(--b));display:none;align-items:center;gap:5px;min-height:44px;padding:0 18px 0 11px;border-radius:22px;background:rgba(9,12,14,.6);font-size:17px;z-index:3}html.desk #tohall{padding-right:36px;bottom:calc(48px + var(--b))}html.desk #tohall[data-key]{position:fixed}html.desk #tohall[data-key]::before{right:12px;bottom:14px}
-body:is([data-mode=menu]:not(.hall),[data-mode=surf][data-surf=menu],[data-mode=jets][data-jets=menu],[data-mode=skate][data-skate=menu]) #tohall{display:flex}body.seat #tohall{display:none!important}
+body:is([data-mode=menu]:not(.hall),[data-mode=surf][data-surf=menu],[data-mode=jets][data-jets=menu],[data-mode=skate][data-skate=menu],[data-mode=ski][data-ski=menu]) #tohall{display:flex}body.seat #tohall{display:none!important}
 html:not(.land) #tohall{bottom:auto;top:calc(118px + var(--t))}
 
 

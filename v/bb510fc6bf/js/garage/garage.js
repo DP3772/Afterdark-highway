@@ -10,6 +10,8 @@ import { BOARDS, mine as surfing, slevel } from '../surf/gear.js';
 import { deck, DECKS } from '../skate/deck.js';
 import { mats } from '../skate/look.js';
 import { mine as skating, slevel as klevel } from '../skate/gear.js';
+import { SKIS, TOPS, buildSkis, buildPoles } from '../ski/skis.js';
+import { mine as skiing, slevel as ilevel } from '../ski/gear.js';
 import { HeroJet } from '../jets/herojet.js';
 import { JETS, mine as flying, jlevel, stats as jstats, ownTints } from '../jets/gear.js';
 import { Room, load } from './room.js';
@@ -37,6 +39,7 @@ const plain = (k, f) => { const had = S[k], r = f(); if (!had) delete S[k]; retu
 export function now() {
   const o = {}; { const b = S.bikes[S.cur] || {}; o.bikes = { n: BIKES[S.cur].name, l: level(), k: [S.cur, b.parts, b.paint, b.glow] }; }
   plain('surf', () => { const m = surfing(); o.surf = { n: BOARDS[m.board].n, s: BOARDS[m.board].size, l: slevel(), k: m.board }; }); plain('skate', () => { const m = skating(); o.skate = { n: `${DECKS[m.board].n} deck`, l: klevel(), k: [m.board, m.wheel] }; });
+  plain('ski', () => { const m = skiing(); o.ski = { n: `${SKIS[m.ski].n} skis`, l: ilevel(), k: [m.ski, m.top] }; });
   plain('jets', () => { const m = flying(); o.jets = { n: JETS[m.jet].n, l: jlevel(), k: [m.jet, m.paint, m.finish, m.fit, m.tint, jstats().miss], m: { ...m }, own: ownTints(), miss: jstats().miss }; }); return o;
 }
 const GAMES = { bikes: 'Motorcycle', surf: 'Surfing', skate: 'Skateboarding', jets: 'Fighter jet', ski: 'Skiing' };
@@ -46,6 +49,7 @@ function dress() {
   { const b = H.bike(), g = have.bikes; if (b.g.parent !== g) { g.clear(); g.add(b.g); } b.g.visible = true; b.g.position.set(0, 0, 0); b.g.rotation.set(0, 0, .10, 'YXZ'); b.steer.rotation.set(0, .30, 0); b.arms.visible = false; if (b.holo) b.holo.mesh.visible = false; drawDash(b, { kmh: 0, rpm: 0, gear: BIKES[S.cur].dash === 'holo' ? 'P' : 'N', nitro: 1, km: 0, lean: 0, brake: 0, boost: 0, steer: 0, night: 1, t: 0, clock: '' }); }
   if (old.surf !== was.surf) { const g = have.surf; g.userData.b?.dispose(); g.clear(); const b = new Board(D.lit, o.surf.k); b.u.uTeal.value = new T.Color(.10, .10, .11); g.userData.b = b; const L = b.S.L; b.mesh.rotation.set(-Math.PI / 2, 0, 0); const a = new T.Group(); a.rotation.y = Math.PI; a.position.set(0, L / 2 + .012, 0); a.add(b.mesh); const lean = new T.Group(); lean.rotation.set(L > 2.5 ? -.20 : -.10, -.18, 0, 'YXZ'); lean.add(a); lean.position.set(0, .075, .06); g.add(lean); }
   if (old.skate !== was.skate) { const g = have.skate; g.traverse(m => m.geometry?.dispose()); g.clear(); const m = deck(D.wood, ...o.skate.k); m.matrixAutoUpdate = true; m.rotation.z = Math.PI / 2; const a = new T.Group(); a.rotation.y = -Math.PI / 2; a.position.y = .41; a.add(m); const lean = new T.Group(); lean.rotation.set(-.27, -.05, .10, 'YXZ'); lean.position.set(0, 0, .315); lean.add(a); g.add(lean); }
+  if (old.ski !== was.ski) { const g = have.ski; g.userData.d?.forEach(q => q.dispose()); g.clear(); const [ski, top] = o.ski.k, a = buildSkis({ ski, top }, { gap: .25, small: 1 }), p = buildPoles(), L = SKIS[ski].L, lean = new T.Group(); a.rotation.set(-Math.PI / 2, 0, Math.PI); a.position.set(0, L / 2 + .004, .035); p.position.set(0, 0, .03); lean.add(a, p); lean.rotation.x = -4 * rad; lean.position.set(0, .082, .085); g.add(lean); g.userData.d = [a, p]; }
   if (have.jet && old.jets !== was.jets) { const J = have.jet, q = o.jets; J.missiles = q.miss; J.paint(q.m.paint, q.own); J.fit({ ...q.m.fit, finish: q.m.finish }); J.more.gear.visible = true; J.fly(null, 9); for (const f of J.fl) f.g.visible = false; J.g.updateMatrixWorld(); J.shadow(H.R); }
 }
 function build() {
