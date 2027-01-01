@@ -9,9 +9,9 @@ export const TREE = {
   glide: { n: 'Long glide', at: [0, 2], cost: 1700, need: ['carve'], d: 'Your skis run on over flat snow', fx: { mu: -.008, drag: -.0004 } },
   wind: { n: 'Second wind', at: [0, 3], cost: 3400, need: ['glide'], d: 'After a fall you are up sooner and back at speed', fx: { start: 7, rise: -.9 } },
   legs: { n: 'Strong legs', at: [1, 0], cost: 240, d: 'Jump higher', fx: { pop: .35 } },
-  knees: { n: 'Soft knees', at: [1, 1], cost: 750, need: ['legs'], d: 'Hard landings no longer throw you', fx: { hard: 1.4 } },
+  knees: { n: 'Soft knees', at: [1, 1], cost: 750, need: ['legs'], d: 'Hard landings cost you less speed', fx: { hard: 1.4 } },
   send: { n: 'Big send', at: [1, 2], cost: 1900, need: ['knees', 'carve'], d: 'Jump much higher off a ramp', fx: { pop: .55 } },
-  save: { n: 'Saved it', at: [1, 3], cost: 3600, need: ['send'], d: 'One bad landing in every run does not count', fx: { saves: 1 } },
+  save: { n: 'Saved it', at: [1, 3], cost: 3600, need: ['send'], d: 'One fall in every run does not cost you your points', fx: { saves: 1 } },
   quick: { n: 'Quick turn', at: [2, 0], cost: 260, d: 'Spin and flip faster', fx: { spin: .10 } },
   dback: { n: 'Double backflip', at: [2, 1], cost: 900, need: ['quick'], own: 'dback' },
   dfront: { n: 'Double front flip', at: [2, 2], cost: 1600, need: ['dback'], own: 'dfront' },
@@ -36,7 +36,7 @@ export const can = (k, tree = mine().tree) => (TREE[k].need || []).every(n => tr
 export const bars = (ski, up = mine().up) => { const [a, b, c, d, e] = SKIS[ski].st; return [a + up.wax * .7, b + up.edge * .7, c + up.boot * .7, d, e + up.bind * .7]; };
 /** the numbers the ride goes by, for these skis with this gear and these skills */
 export function stats(ski = mine().ski, m = mine()) {
-  const [v, g, p, s, l] = bars(ski, m.up), r = { ...BASE, drag: .0088 - .00025 * v, mu: .0486 - .0009 * v, grip: 1 + (g - 5) * .055, pop: 3.5 + (p - 5) * .13, spin: 1 + (s - 5) * .05, hard: 14.5 + (l - 4) * .40, bal: 1, own: {} };
+  const [v, g, p, s, l] = bars(ski, m.up), r = { ...BASE, drag: .0088 - .00025 * v, mu: .0486 - .0009 * v, grip: 1 + (g - 5) * .055, pop: 3.5 + (p - 5) * .13, spin: 1 + (s - 5) * .05, hard: 17 + (l - 4) * .40, bal: 1, own: {} };
   for (const k in m.tree) { const t = TREE[k]; if (t.own) r.own[t.own] = 1; for (const q in t.fx || {}) r[q] += t.fx[q]; } return r;
 }
 export { S, save, needXP };

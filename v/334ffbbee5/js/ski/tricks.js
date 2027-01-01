@@ -12,6 +12,6 @@ export const GRAB_AT = ['safety', 'truck', 'nose', 'truck', 'mute', 'japan', 'ta
 export const SLIDES = ['Slide', 'Nose slide', 'Nose press', 'Nose slide', 'Slide', 'Tail slide', 'Tail press', 'Tail slide'];
 export const SP = { '50-50': 120, Slide: 180, 'Nose press': 240, 'Tail press': 230, 'Nose slide': 260, 'Tail slide': 260 };
 /** what skis, skills and gear change; gear.js works these out */
-export const BASE = { drag: .0078, mu: .045, grip: 1, pop: 3.5, spin: 1, hard: 14.5, bal: 1, tuck: .34, scrub: 1, start: 5, rise: 2.3, flow: 1, eye: .45, saves: 0, own: {} };
+export const BASE = { drag: .0078, mu: .045, grip: 1, pop: 3.5, spin: 1, hard: 17, bal: 1, tuck: .34, scrub: 1, start: 5, rise: 2.3, flow: 1, eye: .45, saves: 0, own: {} };
 /** metres down the run where the village begins */
 export const END = 2508;

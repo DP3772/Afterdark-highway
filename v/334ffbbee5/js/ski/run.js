@@ -56,9 +56,9 @@ function add(f, x, s, solid) {
     const w = f.W * .5, bank = r => { return Math.max(0, Math.min(1, 1 - (a - w) / (r + .5)) * r * .86 - .10); }; if (u <= 0) return u < -f.L ? 0 : solid && a <= w ? ramp(f, u + f.L) : bank(ramp(f, u + f.L));
     const e = u < f.T ? f.D - .10 * sm(u / f.T) * f.D : f.D * .90 * (1 - soft((u - f.T) / f.run)); const h = e * (1 - sm((a - w - .8) / (f.D * 1.35 + 1.2))); if (a <= w || u > 10) return h; const b = bank(f.H); return b + (h - b) * sm(u / 10); // beside the ramp the flat top begins gently, so nobody runs into a wall
   }
-  if (f.k === 'lip') { const r = 1 - sm((a - f.W * .5 + 1.2) / 3.2); if (r <= 0) return 0; if (u <= 0) return u < -f.L ? 0 : f.H * ((u + f.L) / f.L) ** 2.1 * r; return -f.H * .16 * sm(u / .45) * r + (u < .9 ? f.H * r * (1 - sm(u / .9)) : 0) * 1; }
+  if (f.k === 'lip') { const r = 1 - sm((a - f.W * .5 + 1.2) / 3.2); if (r <= 0) return 0; if (u <= 0) return u < -f.L ? 0 : f.H * ((u + f.L) / f.L) ** 2.1 * r; return -f.H * .16 * sm(u / .45) * (1 - sm((u - 2) / (f.H * 5 - 2))) * r + (u < .9 ? f.H * r * (1 - sm(u / .9)) : 0) * 1; }
   if (f.k === 'cliff') { const r = 1 - sm((a - f.W * .5) / 2.2), g = f.H * .42; if (r <= 0) return 0; if (u <= 0) return u < -14 ? 0 : g * sm((u + 14) / 14) * r; return ((u < .7 ? g * (1 - u / .7) : 0) - (f.H - g) * (u < .7 ? u / .7 : 1) * (1 - sm((u - 2) / (f.H * 8)))) * r; }
-  if (f.k === 'dip') { if (u < -f.L) return 0; if (u <= 0) return 1.5 * ((u + f.L) / f.L) ** 2.1 * (1 - sm((a - 9) / 8)); const q = u < 8 ? sm(u / 1.6) : 1 - sm((u - 8) / 2.4); return (u < .8 ? 1.5 * (1 - u / .8) * (1 - sm((a - 9) / 8)) : 0) - f.H * q * (1 - sm((a - 34) / 20)); }
+  if (f.k === 'dip') { if (u < -f.L) return 0; if (u <= 0) return 1.5 * ((u + f.L) / f.L) ** 2.1 * (1 - sm((a - 9) / 8)); const q = u < 8 ? sm(u / 1.6) : 1 - sm((u - 8) / 6.5); return (u < .8 ? 1.5 * (1 - u / .8) * (1 - sm((a - 9) / 8)) : 0) - f.H * q * (1 - sm((a - 34) / 20)); }
   return 0;
 }
 /** a landing is straight for most of its length and rounds off at both ends */
